@@ -72,6 +72,10 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     res.json(await service.claimTraining((req as AuthRequest).userId));
   }));
 
+  app.post('/api/game/tavern/quests/:questId/start', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.startTavernQuest((req as AuthRequest).userId, req.params.questId));
+  }));
+
   app.post('/api/game/tavern/quests/:questId/complete', requireAuth, asyncRoute(async (req, res) => {
     res.json(await service.completeTavernQuest((req as AuthRequest).userId, req.params.questId));
   }));

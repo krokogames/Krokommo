@@ -51,7 +51,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
 
   const handleError = (cause: unknown) => {
     const code = cause instanceof ApiError ? cause.code : 'errorGeneric';
-    setError(code === 'invalidCredentials' || code === 'usernameTaken' || code === 'invalidInput' || code === 'needGold' ? code : 'errorGeneric');
+    setError(code === 'invalidCredentials' || code === 'usernameTaken' || code === 'invalidInput' || code === 'needGold' || code === 'trainingBlocksActions' ? code : 'errorGeneric');
     setShowError(true);
     setNotice(null);
   };
@@ -122,6 +122,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
   };
 
   const player = state.player;
+  const trainingActive = Boolean(player.training);
   const chapter = storyChapters[locale][player.storyChapterIndex];
   const canAdvance = Boolean(chapter && player.xp >= chapter.requiredXp && player.honor >= chapter.requiredHonor);
 
@@ -160,8 +161,9 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
             <div><dt>{t('defense')}</dt><dd>{player.defense}</dd></div>
           </dl>
           <div className="button-row">
-            <button type="button" className="primary" onClick={() => void fight()} disabled={busy}>{t('fight')}</button>
+            <button type="button" className="primary" onClick={() => void fight()} disabled={busy || trainingActive}>{t('fight')}</button>
           </div>
+          {trainingActive && <p className="muted">{t('trainingBlocksActions')}</p>}
           <div className="button-row upgrades">
             <button type="button" onClick={() => void upgrade('attack')} disabled={busy}>{t('upgradeAttack')}</button>
             <button type="button" onClick={() => void upgrade('defense')} disabled={busy}>{t('upgradeDefense')}</button>

@@ -159,9 +159,10 @@ Toto je hlavní herní logika. HTTP routy a WebSocket volají metody této tří
 - `register(input)`: ověří vstup, vytvoří účet a vrátí token se stavem hry.
 - `login(input)`: ověří heslo a vytvoří nový token.
 - `getState(userId)`: načte hráče, gildu a poslední souboje.
-- `startTraining(userId)`: spustí hodinový tréning s odměnou XP a zlata.
+- `startTraining(userId)`: spustí hodinový tréning s odměnou XP a zlata a zablokuje arénu i úkoly v hospodě do vyzvednutí odměny.
 - `claimTraining(userId)`: po uplynutí hodiny přidá odměnu tréninku.
-- `completeTavernQuest(userId, questId)`: dokončí náhodný úkol z hospody a přidá odměny.
+- `startTavernQuest(userId, questId)`: spustí úkol s náhodným trváním 5–30 minut.
+- `completeTavernQuest(userId, questId)`: po uplynutí času dokončí úkol a přidá odměny.
 - `fight(userId, input)`: vytvoří AI nebo PvP souboj, vypočítá odměny a uloží záznam.
 - `upgrade(userId, input)`: ověří zlato a provede vylepšení.
 - `createGuild(userId, input)`: ověří údaje a vytvoří gildu.
@@ -265,6 +266,7 @@ Hlavní herní obrazovka:
 
 - Zobrazí hodinový tréning s odpočtem a tlačítkem pro vyzvednutí odměny.
 - Zobrazí náhodně generované úkoly hospody s odměnami XP, zlata a předmětů.
+- Zobrazí náhodné trvání úkolů v minutách, odpočet a tlačítka start/dokončení.
 
 ### `src/components/CharacterPreview.tsx`
 

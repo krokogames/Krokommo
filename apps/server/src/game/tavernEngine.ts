@@ -16,6 +16,9 @@ export function generateTavernQuest(random: () => number): TavernQuest {
     id: randomUUID(),
     templateId: template.id,
     difficulty: template.difficulty,
+    durationMinutes: 5 + Math.floor(random() * 26),
+    startedAt: null,
+    finishesAt: null,
     rewardXp,
     rewardGold,
     itemRewardId

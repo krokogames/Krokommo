@@ -39,6 +39,11 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
         'trainingAlreadyActive',
         'trainingRewardPending',
         'trainingNotFinished',
+        'trainingBlocksActions',
+        'questNotStarted',
+        'questNotFinished',
+        'questAlreadyActive',
+        'questRewardPending',
         'alreadyOwned',
         'needGold',
         'invalidInput'
@@ -52,6 +57,7 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
   };
 
   const training = state.player.training;
+  const trainingActive = Boolean(training);
   const finishTime = training ? new Date(training.finishesAt).getTime() : 0;
   const finished = Boolean(training && finishTime <= now);
   const remainingMinutes = training ? Math.max(0, Math.ceil((finishTime - now) / 60000)) : 0;
@@ -89,6 +95,7 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
 
       <section className="panel tavern-panel">
         <h2>{t('tavern')}</h2>
+        {trainingActive && <p className="muted">{t('trainingBlocksActions')}</p>}
         {state.player.tavernQuests.length === 0 ? (
           <p className="muted">{t('noTavernQuests')}</p>
         ) : (
@@ -96,6 +103,11 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
             {state.player.tavernQuests.map((quest) => {
               const template = getTavernTemplate(quest.templateId);
               const rewardItem = quest.itemRewardId ? getShopItem(quest.itemRewardId) : undefined;
+              const questFinishTime = quest.finishesAt ? new Date(quest.finishesAt).getTime() : 0;
+              const questFinished = Boolean(quest.startedAt && questFinishTime && questFinishTime <= now);
+              const questRemainingMinutes = quest.finishesAt
+                ? Math.max(0, Math.ceil((questFinishTime - now) / 60000))
+                : 0;
               return (
                 <article key={quest.id} className="quest-card">
                   <div className="quest-heading">
@@ -107,9 +119,24 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
                     +{quest.rewardXp} XP · +{quest.rewardGold} {t('gold')}
                     {rewardItem && ` · ${rewardItem.icon} ${t('itemReward')}`}
                   </p>
-                  <button type="button" className="primary" disabled={busy} onClick={() => void run(() => api.completeTavernQuest(quest.id), 'questCompleted')}>
-                    {t('completeQuest')}
-                  </button>
+                  <p className="muted">{t('questDuration', { minutes: quest.durationMinutes })}</p>
+                  {quest.startedAt && (
+                    <p className={questFinished ? 'victory' : 'muted'}>
+                      {questFinished ? t('questReady') : t('questActive')}
+                      {!questFinished && ` · ~${questRemainingMinutes} min`}
+                    </p>
+                  )}
+                  <div className="button-row">
+                    {!quest.startedAt ? (
+                      <button type="button" className="primary" disabled={busy || trainingActive} onClick={() => void run(() => api.startTavernQuest(quest.id), 'questActive')}>
+                        {t('startQuest')}
+                      </button>
+                    ) : (
+                      <button type="button" className="primary" disabled={busy || !questFinished || trainingActive} onClick={() => void run(() => api.completeTavernQuest(quest.id), 'questCompleted')}>
+                        {t('completeQuest')}
+                      </button>
+                    )}
+                  </div>
                 </article>
               );
             })}
