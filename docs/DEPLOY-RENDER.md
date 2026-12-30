@@ -24,7 +24,7 @@ Pokud chceš nasadit přímo větev PR #1:
 
 - **Build Command:**
   ```bash
-  npm ci && npm run build -w @krokommo/shared && npm run build -w @krokommo/server && npm run build -w @krokommo/client
+  npm ci --include=dev && npm run build -w @krokommo/shared && npm run build -w @krokommo/server && npm run build -w @krokommo/client
   ```
 - **Start Command:**
   ```bash
