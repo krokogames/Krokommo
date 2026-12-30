@@ -1,0 +1,55 @@
+# Nasazení na Render
+
+`render.yaml` připravuje jeden Render web service, který servíruje React klienta i API na stejné adrese, a jednu PostgreSQL databázi.
+
+## Předpoklady
+
+- Repozitář `krokogames/Krokommo` musí být pro Render čitelný. Pokud je soukromý, Render potřebuje GitHub App s oprávněním **Contents: Read**.
+- `render.yaml` je zatím na větvi PR #1. Pro Blueprint nasazení slouč PR #1 do `main`. Pro okamžité testování bez sloučení můžeš v Render dashboard vybrat větev PR #1 a použít ruční nastavení níže.
+
+## Blueprint nasazení
+
+1. Vytvoř účet na [Render](https://render.com).
+2. Připoj GitHub účet a povol přístup k repozitáři `krokogames/Krokommo`.
+3. V dashboard zvol **New > Blueprint**.
+4. Vyber repozitář `krokogames/Krokommo` a větev `main`.
+5. Render najde `render.yaml` a vytvoří:
+   - web service `krokommo`,
+   - PostgreSQL databázi `krokommo-db`.
+6. Po dokončení otevři `https://krokommo.onrender.com/api/health` a potom `https://krokommo.onrender.com`.
+
+## Ruční nastavení web service
+
+Pokud chceš nasadit přímo větev PR #1:
+
+- **Build Command:**
+  ```bash
+  npm ci && npm run build -w @krokommo/shared && npm run build -w @krokommo/server && npm run build -w @krokommo/client
+  ```
+- **Start Command:**
+  ```bash
+  node apps/server/dist/index.js
+  ```
+- **Health Check Path:** `/api/health`
+- **Environment Variables:**
+  - `NODE_ENV=production`
+  - `PORT=3000`
+  - `JWT_SECRET`: vygeneruj dlouhý náhodný řetězec
+  - `CLIENT_URL=https://krokommo.onrender.com`
+  - `DATABASE_URL`: connection string z vytvořené PostgreSQL databáze
+
+## Free tier omezení
+
+Podle [Render free dokumentace](https://render.com/docs/free):
+
+- Free web service usne po 15 minutách bez aktivity; první požadavek trvá přibližně minutu.
+- Free PostgreSQL databáze vyprší 30 dní po vytvoření a nepodporuje zálohy.
+- Workspace má 750 free instance hodin měsíčně.
+- Free instance nejsou určené pro produkci.
+
+Pro delší testování je vhodné použít placený Compute plan nebo externí PostgreSQL.
+
+## Další dokumentace
+
+- [Render Blueprint spec](https://render.com/docs/blueprint-spec)
+- [Render free tier](https://render.com/docs/free)

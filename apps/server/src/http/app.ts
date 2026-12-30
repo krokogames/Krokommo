@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { isLocale, storyChapters } from '@krokommo/shared';
@@ -18,7 +20,7 @@ function asyncRoute(handler: AsyncHandler) {
   };
 }
 
-export function createApp(service: GameService, config: Config) {
+export function createApp(service: GameService, config: Config, clientDistPath?: string) {
   const app = express();
   app.disable('x-powered-by');
   app.use(cors({ origin: config.clientUrl, credentials: true }));
@@ -85,6 +87,17 @@ export function createApp(service: GameService, config: Config) {
   app.get('/api/chat', requireAuth, asyncRoute(async (_req, res) => {
     res.json({ messages: await service.listChatMessages() });
   }));
+
+  if (clientDistPath && existsSync(clientDistPath)) {
+    app.use(express.static(clientDistPath));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api/') || req.path.startsWith('/socket.io/')) {
+        next();
+        return;
+      }
+      res.sendFile(resolve(clientDistPath, 'index.html'));
+    });
+  }
 
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (error instanceof HttpError) {
