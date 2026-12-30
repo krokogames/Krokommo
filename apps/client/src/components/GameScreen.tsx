@@ -150,7 +150,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
         <section className="panel">
           <h2>{t('playerStats')}</h2>
           <p className="player-name">{player.name}</p>
-          <CharacterPreview inventory={state.inventory} />
+          <CharacterPreview inventory={state.inventory} items={state.items} />
           <dl className="stats-grid">
             <div><dt>{t('level')}</dt><dd>{player.level}</dd></div>
             <div><dt>{t('xp')}</dt><dd>{player.xp}</dd></div>
