@@ -127,6 +127,9 @@ export class GameService {
 
   async startTavernQuest(userId: string, questId: string): Promise<ActionResult> {
     const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
     const quest = player.tavernQuests.find((candidate) => candidate.id === questId);
     if (!quest) {
       throw new HttpError(400, 'invalidInput');
@@ -152,6 +155,9 @@ export class GameService {
 
   async completeTavernQuest(userId: string, questId: string): Promise<ActionResult> {
     const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
     const quest = player.tavernQuests.find((candidate) => candidate.id === questId);
     if (!quest) {
       throw new HttpError(400, 'invalidInput');
@@ -190,6 +196,9 @@ export class GameService {
 
   async fight(userId: string, input: FightInput): Promise<ActionResult & { battle: BattleRecord }> {
     const attacker = await this.requirePlayer(userId);
+    if (attacker.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
     const user = await this.repository.findUserById(userId);
     if (!user) {
       throw new HttpError(404, 'invalidInput');

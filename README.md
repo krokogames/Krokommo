@@ -18,7 +18,7 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Guild creation
 - Graphical item shop with inventory and equipment bonuses
 - Character preview showing the equipped weapon, armor and trinket
-- One-hour training with XP and gold rewards
+- One-hour training with XP and gold rewards; arena and tavern quests are blocked until rewards are claimed
 - Tavern with randomly generated quests, random 5–30 minute durations and item rewards
 - Five-part original story with unlock requirements
 - Complete English and Czech UI and story content
