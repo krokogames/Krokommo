@@ -16,7 +16,8 @@ Tento repozitář obsahuje kompletní hratelný vertikální řez a architekturu
 - Statistiky hráče, cvičení, PvE arénové souboje a připravenost na PvP
 - Zlato, XP, čest, úrovně a vylepšení statistik
 - Vytváření gild
-- Grafický obchod s předměty, inventář a bonusy za vybavení
+- Rozšířený katalog se zbraněmi, brněním, helmami, rukavicemi, opasky a botami
+- Grafický obchod s inventářem, bonusy a náhodnou rotací každé 5 hodin
 - Grafická postava zobrazující vybavenou zbraň, brnění a amulet
 - Hodinový tréning s odměnou XP a zlata; aréna a úkoly v hospodě jsou zablokované do vyzvednutí odměny
 - Hospoda s náhodně generovanými úkoly, náhodným trváním 5–30 minut a odměnami předmětů

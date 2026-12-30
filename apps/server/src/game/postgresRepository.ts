@@ -42,6 +42,7 @@ interface PlayerRow {
   story_chapter_index: number;
   training: Player['training'];
   tavern_quests: Player['tavernQuests'];
+  shop_rotation: Player['shopRotation'];
   created_at: Date;
 }
 
@@ -115,6 +116,7 @@ function toPlayer(row: PlayerRow): Player {
     storyChapterIndex: row.story_chapter_index,
     training: row.training,
     tavernQuests: row.tavern_quests,
+    shopRotation: row.shop_rotation,
     createdAt: row.created_at.toISOString()
   };
 }
@@ -199,8 +201,8 @@ export class PostgresRepository implements GameRepository {
       );
       await client.query(
         `INSERT INTO players
-          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, training, tavern_quests, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, training, tavern_quests, shop_rotation, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
         [
           player.id,
           player.userId,
@@ -217,6 +219,7 @@ export class PostgresRepository implements GameRepository {
           player.storyChapterIndex,
           player.training,
           JSON.stringify(player.tavernQuests),
+          player.shopRotation,
           player.createdAt
         ]
       );
@@ -382,7 +385,8 @@ export class PostgresRepository implements GameRepository {
         guild_id = $10,
         story_chapter_index = $11,
         training = $12,
-        tavern_quests = $13
+        tavern_quests = $13,
+        shop_rotation = $14
        WHERE id = $1`,
       [
         player.id,
@@ -397,7 +401,8 @@ export class PostgresRepository implements GameRepository {
         player.guildId,
         player.storyChapterIndex,
         player.training,
-        JSON.stringify(player.tavernQuests)
+        JSON.stringify(player.tavernQuests),
+        player.shopRotation
       ]
     );
   }

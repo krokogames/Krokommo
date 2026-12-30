@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { shopItems } from '@krokommo/shared';
 import { InMemoryRepository } from '../src/game/memoryRepository.js';
 import { GameService } from '../src/game/service.js';
 
@@ -20,7 +21,15 @@ describe('item shop', () => {
     if (!player) {
       throw new Error('Player missing.');
     }
-    await repository.savePlayers([{ ...player, gold: 1000 }]);
+    await repository.savePlayers([{
+      ...player,
+      gold: 1000,
+      shopRotation: {
+        startedAt: new Date().toISOString(),
+        finishesAt: new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString(),
+        itemIds: shopItems.map((item) => item.id)
+      }
+    }]);
   });
 
   it('buys, equips, switches slots and unequips items', async () => {

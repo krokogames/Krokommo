@@ -52,7 +52,7 @@ describe('training and tavern', () => {
     expect(completed.state.player.gold).toBe(state.player.gold + quest.rewardGold);
     expect(completed.state.player.tavernQuests).toHaveLength(3);
     expect(completed.state.inventory).toHaveLength(1);
-    expect(completed.state.inventory[0]?.itemId).toBe('rusty-sword');
+    expect(completed.state.inventory[0]?.itemId).toBe(quest.itemRewardId);
   });
 
   it('blocks arena and tavern actions while training', async () => {

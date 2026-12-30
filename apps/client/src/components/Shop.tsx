@@ -19,6 +19,9 @@ export function Shop({ state, onState }: ShopProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<TranslationKey>('errorGeneric');
   const [showError, setShowError] = useState(false);
+  const visibleItems = state.player.shopRotation
+    ? shopItems.filter((item) => state.player.shopRotation?.itemIds.includes(item.id))
+    : shopItems;
 
   const run = async (action: () => Promise<{ state: GameState }>, message: TranslationKey) => {
     setBusy(true);
@@ -29,7 +32,7 @@ export function Shop({ state, onState }: ShopProps) {
       setNotice(t(message));
     } catch (cause) {
       const code = cause instanceof ApiError ? cause.code : 'errorGeneric';
-      setError(code === 'alreadyOwned' || code === 'needGold' || code === 'invalidInput' ? code : 'errorGeneric');
+      setError(code === 'alreadyOwned' || code === 'needGold' || code === 'invalidInput' || code === 'itemNotInShop' ? code : 'errorGeneric');
       setShowError(true);
       setNotice(null);
     } finally {
@@ -43,10 +46,16 @@ export function Shop({ state, onState }: ShopProps) {
         <h2>{t('shop')}</h2>
         <span className="gold-balance">{state.player.gold} {t('gold')}</span>
       </div>
+      {state.player.shopRotation && (
+        <p className="muted">
+          {t('shopRotation', { hours: Math.max(1, Math.ceil((new Date(state.player.shopRotation.finishesAt).getTime() - Date.now()) / 3600000)) })}
+          {' · '}{new Date(state.player.shopRotation.finishesAt).toLocaleString(locale)}
+        </p>
+      )}
       {notice && <div className="notice">{notice}</div>}
       {showError && <div className="error-banner">{t(error)}</div>}
       <div className="shop-grid">
-        {shopItems.map((item) => {
+        {visibleItems.map((item) => {
           const owned = state.inventory.find((inventoryItem) => inventoryItem.itemId === item.id);
           return (
             <article key={item.id} className={`item-card rarity-${item.rarity}`}>

@@ -27,6 +27,7 @@ import {
 } from './engine.js';
 import { addItemBonuses, removeItemBonuses } from './itemEngine.js';
 import { generateTavernQuest, generateTavernQuests } from './tavernEngine.js';
+import { generateShopRotation } from './shopEngine.js';
 import type { GameRepository, StoredUser } from './repository.js';
 
 interface ActionResult {
@@ -73,8 +74,24 @@ export class GameService {
 
   async getState(userId: string): Promise<GameState> {
     let player = await this.requirePlayer(userId);
+    let changed = false;
     if (!player.tavernQuests?.length || player.tavernQuests.some((quest) => !quest.durationMinutes)) {
       player = { ...player, tavernQuests: generateTavernQuests(this.random) };
+      changed = true;
+    }
+    if (!player.shopRotation || new Date(player.shopRotation.finishesAt).getTime() <= this.now().getTime()) {
+      const startedAt = this.now();
+      player = {
+        ...player,
+        shopRotation: {
+          startedAt: startedAt.toISOString(),
+          finishesAt: new Date(startedAt.getTime() + 5 * 60 * 60 * 1000).toISOString(),
+          itemIds: generateShopRotation(this.random)
+        }
+      };
+      changed = true;
+    }
+    if (changed) {
       await this.repository.savePlayers([player]);
     }
     const guild = player.guildId ? await this.repository.getGuildById(player.guildId) : null;
@@ -282,10 +299,13 @@ export class GameService {
   }
 
   async buyItem(userId: string, itemId: string): Promise<ActionResult> {
-    const player = await this.requirePlayer(userId);
+    const player = (await this.getState(userId)).player;
     const item = getShopItem(itemId);
     if (!item) {
       throw new HttpError(400, 'invalidInput');
+    }
+    if (!player.shopRotation?.itemIds.includes(item.id)) {
+      throw new HttpError(400, 'itemNotInShop');
     }
     const inventory = await this.repository.listInventory(player.id);
     if (inventory.some((owned) => owned.itemId === item.id)) {
