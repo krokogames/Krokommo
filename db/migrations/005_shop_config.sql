@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS shop_config (
+  id INTEGER PRIMARY KEY,
+  items JSONB NOT NULL,
+  rotation_hours INTEGER NOT NULL
+);

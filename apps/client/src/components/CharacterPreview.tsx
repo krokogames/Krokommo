@@ -1,9 +1,9 @@
 import { getEquippedItems, type InventoryItem, type ItemDefinition } from '@krokommo/shared';
 import { useI18n } from '../i18n.js';
 
-export function CharacterPreview({ inventory }: { inventory: InventoryItem[] }) {
+export function CharacterPreview({ inventory, items }: { inventory: InventoryItem[]; items: ItemDefinition[] }) {
   const { t, locale } = useI18n();
-  const equipped = getEquippedItems(inventory);
+  const equipped = getEquippedItems(inventory, items);
   const weapon = equipped.find((item) => item.slot === 'weapon');
   const armor = equipped.find((item) => item.slot === 'armor');
   const trinket = equipped.find((item) => item.slot === 'trinket');

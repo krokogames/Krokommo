@@ -1,10 +1,5 @@
 import { useState } from 'react';
-import {
-  getShopItem,
-  shopItems,
-  type GameState,
-  type TranslationKey
-} from '@krokommo/shared';
+import type { GameState, TranslationKey } from '@krokommo/shared';
 import { api, ApiError } from '../api.js';
 import { useI18n } from '../i18n.js';
 
@@ -20,8 +15,8 @@ export function Shop({ state, onState }: ShopProps) {
   const [error, setError] = useState<TranslationKey>('errorGeneric');
   const [showError, setShowError] = useState(false);
   const visibleItems = state.player.shopRotation
-    ? shopItems.filter((item) => state.player.shopRotation?.itemIds.includes(item.id))
-    : shopItems;
+    ? state.items.filter((item) => state.player.shopRotation?.itemIds.includes(item.id))
+    : state.items;
 
   const run = async (action: () => Promise<{ state: GameState }>, message: TranslationKey) => {
     setBusy(true);
@@ -98,7 +93,7 @@ export function Shop({ state, onState }: ShopProps) {
       ) : (
         <ul className="inventory-list">
           {state.inventory.map((inventoryItem) => {
-            const item = getShopItem(inventoryItem.itemId);
+            const item = state.items.find((candidate) => candidate.id === inventoryItem.itemId);
             if (!item) {
               return null;
             }

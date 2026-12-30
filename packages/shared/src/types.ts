@@ -114,11 +114,18 @@ export interface InventoryItem {
   acquiredAt: string;
 }
 
+export interface ShopConfig {
+  items: ItemDefinition[];
+  rotationHours: number;
+}
+
 export interface GameState {
   player: Player;
   guild: Guild | null;
   recentBattles: BattleRecord[];
   inventory: InventoryItem[];
+  items: ItemDefinition[];
+  shopRotationHours: number;
 }
 
 export interface AuthResponse {

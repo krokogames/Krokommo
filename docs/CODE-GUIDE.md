@@ -262,6 +262,12 @@ Hlavní herní obrazovka:
 - Při událostech `battle` a `story` znovu načte herní stav.
 - Přepíná jazyk a odhlašuje uživatele.
 
+### `src/components/AdminPanel.tsx`
+
+- Přihlašuje admina odděleným tokenem.
+- Umožňuje měnit hodiny rotace obchodu a editovat JSON katalogu předmětů.
+- Ukládá konfiguraci přes chráněné admin API.
+
 ### `src/components/TrainingTavern.tsx`
 
 - Zobrazí hodinový tréning s odpočtem a tlačítkem pro vyzvednutí odměny.

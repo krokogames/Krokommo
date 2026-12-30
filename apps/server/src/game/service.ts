@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import {
-  getShopItem,
   isLocale,
+  shopItems,
   storyChapters,
   type BattleRecord,
   type ChatMessage,
@@ -12,6 +12,7 @@ import {
   type InventoryItem,
   type LoginInput,
   type RegisterInput,
+  type ShopConfig,
   type UpgradeInput,
   type User
 } from '@krokommo/shared';
@@ -36,6 +37,7 @@ interface ActionResult {
 
 export class GameService {
   readonly events = new EventEmitter();
+  private config: ShopConfig | null = null;
 
   constructor(
     private readonly repository: GameRepository,
@@ -44,6 +46,40 @@ export class GameService {
     private readonly random: () => number = Math.random
   ) {
     this.events.setMaxListeners(100);
+  }
+
+  async initialize(): Promise<void> {
+    await this.getConfig();
+  }
+
+  async getAdminConfig(): Promise<ShopConfig> {
+    return this.getConfig();
+  }
+
+  async saveAdminConfig(config: ShopConfig): Promise<void> {
+    if (!Array.isArray(config.items) || config.rotationHours < 1 || config.rotationHours > 168) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    for (const item of config.items) {
+      if (!item.id || !item.name?.en || !item.name?.cs || item.price < 0) {
+        throw new HttpError(400, 'invalidInput');
+      }
+    }
+    this.config = config;
+    await this.repository.saveShopConfig(config);
+  }
+
+  private async getConfig(): Promise<ShopConfig> {
+    if (!this.config) {
+      const stored = await this.repository.getShopConfig();
+      if (stored) {
+        this.config = stored;
+      } else {
+        this.config = { items: shopItems, rotationHours: 5 };
+        await this.repository.saveShopConfig(this.config);
+      }
+    }
+    return this.config;
   }
 
   async register(input: RegisterInput) {
@@ -73,10 +109,11 @@ export class GameService {
   }
 
   async getState(userId: string): Promise<GameState> {
+    const config = await this.getConfig();
     let player = await this.requirePlayer(userId);
     let changed = false;
     if (!player.tavernQuests?.length || player.tavernQuests.some((quest) => !quest.durationMinutes)) {
-      player = { ...player, tavernQuests: generateTavernQuests(this.random) };
+      player = { ...player, tavernQuests: generateTavernQuests(this.random, config.items) };
       changed = true;
     }
     if (!player.shopRotation || new Date(player.shopRotation.finishesAt).getTime() <= this.now().getTime()) {
@@ -85,8 +122,8 @@ export class GameService {
         ...player,
         shopRotation: {
           startedAt: startedAt.toISOString(),
-          finishesAt: new Date(startedAt.getTime() + 5 * 60 * 60 * 1000).toISOString(),
-          itemIds: generateShopRotation(this.random)
+          finishesAt: new Date(startedAt.getTime() + config.rotationHours * 60 * 60 * 1000).toISOString(),
+          itemIds: generateShopRotation(this.random, config.items)
         }
       };
       changed = true;
@@ -97,7 +134,7 @@ export class GameService {
     const guild = player.guildId ? await this.repository.getGuildById(player.guildId) : null;
     const recentBattles = await this.repository.listBattles(player.id, 8);
     const inventory = await this.repository.listInventory(player.id);
-    return { player, guild, recentBattles, inventory };
+    return { player, guild, recentBattles, inventory, items: config.items, shopRotationHours: config.rotationHours };
   }
 
   async startTraining(userId: string): Promise<ActionResult> {
@@ -171,6 +208,7 @@ export class GameService {
   }
 
   async completeTavernQuest(userId: string, questId: string): Promise<ActionResult> {
+    const config = await this.getConfig();
     const player = await this.requirePlayer(userId);
     if (player.training) {
       throw new HttpError(400, 'trainingBlocksActions');
@@ -187,7 +225,7 @@ export class GameService {
     }
     let inventory = await this.repository.listInventory(player.id);
     if (quest.itemRewardId) {
-      const item = getShopItem(quest.itemRewardId);
+      const item = this.findItem(config, quest.itemRewardId);
       if (item) {
         inventory = [...inventory, {
           id: randomUUID(),
@@ -204,7 +242,7 @@ export class GameService {
       gold: player.gold + quest.rewardGold,
       tavernQuests: [
         ...player.tavernQuests.filter((candidate) => candidate.id !== questId),
-        generateTavernQuest(this.random)
+        generateTavernQuest(this.random, config.items)
       ]
     });
     await this.repository.savePlayerAndInventory(updated, inventory);
@@ -299,8 +337,9 @@ export class GameService {
   }
 
   async buyItem(userId: string, itemId: string): Promise<ActionResult> {
+    const config = await this.getConfig();
     const player = (await this.getState(userId)).player;
-    const item = getShopItem(itemId);
+    const item = this.findItem(config, itemId);
     if (!item) {
       throw new HttpError(400, 'invalidInput');
     }
@@ -327,13 +366,14 @@ export class GameService {
   }
 
   async equipItem(userId: string, inventoryItemId: string): Promise<ActionResult> {
+    const config = await this.getConfig();
     const player = await this.requirePlayer(userId);
     const inventory = await this.repository.listInventory(player.id);
     const target = inventory.find((item) => item.id === inventoryItemId);
     if (!target) {
       throw new HttpError(400, 'invalidInput');
     }
-    const item = getShopItem(target.itemId);
+    const item = this.findItem(config, target.itemId);
     if (!item) {
       throw new HttpError(400, 'invalidInput');
     }
@@ -341,12 +381,12 @@ export class GameService {
       return { state: await this.getState(userId) };
     }
     const sameSlot = inventory.filter((candidate) => {
-      const definition = getShopItem(candidate.itemId);
+      const definition = this.findItem(config, candidate.itemId);
       return candidate.equipped && candidate.id !== target.id && definition?.slot === item.slot;
     });
     let updated = player;
     for (const equipped of sameSlot) {
-      const definition = getShopItem(equipped.itemId);
+      const definition = this.findItem(config, equipped.itemId);
       if (definition) {
         updated = removeItemBonuses(updated, definition);
       }
@@ -366,13 +406,14 @@ export class GameService {
   }
 
   async unequipItem(userId: string, inventoryItemId: string): Promise<ActionResult> {
+    const config = await this.getConfig();
     const player = await this.requirePlayer(userId);
     const inventory = await this.repository.listInventory(player.id);
     const target = inventory.find((item) => item.id === inventoryItemId);
     if (!target) {
       throw new HttpError(400, 'invalidInput');
     }
-    const item = getShopItem(target.itemId);
+    const item = this.findItem(config, target.itemId);
     if (!item) {
       throw new HttpError(400, 'invalidInput');
     }
@@ -445,6 +486,10 @@ export class GameService {
 
   async listChatMessages(): Promise<ChatMessage[]> {
     return this.repository.listChatMessages(50);
+  }
+
+  private findItem(config: ShopConfig, itemId: string) {
+    return config.items.find((item) => item.id === itemId);
   }
 
   private async requirePlayer(userId: string) {
