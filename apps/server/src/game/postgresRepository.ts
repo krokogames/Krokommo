@@ -40,6 +40,8 @@ interface PlayerRow {
   defense: number;
   guild_id: string | null;
   story_chapter_index: number;
+  training: Player['training'];
+  tavern_quests: Player['tavernQuests'];
   created_at: Date;
 }
 
@@ -111,6 +113,8 @@ function toPlayer(row: PlayerRow): Player {
     defense: row.defense,
     guildId: row.guild_id,
     storyChapterIndex: row.story_chapter_index,
+    training: row.training,
+    tavernQuests: row.tavern_quests,
     createdAt: row.created_at.toISOString()
   };
 }
@@ -195,8 +199,8 @@ export class PostgresRepository implements GameRepository {
       );
       await client.query(
         `INSERT INTO players
-          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, training, tavern_quests, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
         [
           player.id,
           player.userId,
@@ -211,6 +215,8 @@ export class PostgresRepository implements GameRepository {
           player.defense,
           player.guildId,
           player.storyChapterIndex,
+          player.training,
+          JSON.stringify(player.tavernQuests),
           player.createdAt
         ]
       );
@@ -374,7 +380,9 @@ export class PostgresRepository implements GameRepository {
         attack = $8,
         defense = $9,
         guild_id = $10,
-        story_chapter_index = $11
+        story_chapter_index = $11,
+        training = $12,
+        tavern_quests = $13
        WHERE id = $1`,
       [
         player.id,
@@ -387,7 +395,9 @@ export class PostgresRepository implements GameRepository {
         player.attack,
         player.defense,
         player.guildId,
-        player.storyChapterIndex
+        player.storyChapterIndex,
+        player.training,
+        JSON.stringify(player.tavernQuests)
       ]
     );
   }

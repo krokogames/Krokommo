@@ -13,6 +13,22 @@ export interface User {
   createdAt: string;
 }
 
+export interface TrainingSession {
+  startedAt: string;
+  finishesAt: string;
+  rewardXp: number;
+  rewardGold: number;
+}
+
+export interface TavernQuest {
+  id: string;
+  templateId: string;
+  difficulty: number;
+  rewardXp: number;
+  rewardGold: number;
+  itemRewardId: string | null;
+}
+
 export interface Player {
   id: string;
   userId: string;
@@ -27,6 +43,8 @@ export interface Player {
   defense: number;
   guildId: string | null;
   storyChapterIndex: number;
+  training: TrainingSession | null;
+  tavernQuests: TavernQuest[];
   createdAt: string;
 }
 
