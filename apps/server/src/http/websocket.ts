@@ -1,0 +1,42 @@
+import { gameEvents } from '@krokommo/shared';
+import type { Server } from 'socket.io';
+import type { GameService } from '../game/service.js';
+import { verifyToken } from '../security.js';
+
+export function setupWebsocket(io: Server, service: GameService, jwtSecret: string): void {
+  service.events.on('battle', ({ userId, battle }) => {
+    io.to(`user:${userId}`).emit(gameEvents.battle, { battle });
+  });
+  service.events.on('story', ({ userId, chapterIndex }) => {
+    io.to(`user:${userId}`).emit(gameEvents.story, { chapterIndex });
+  });
+
+  io.use((socket, next) => {
+    try {
+      const token = socket.handshake.auth.token as string;
+      const payload = verifyToken(token, jwtSecret);
+      socket.data.userId = payload.userId;
+      next();
+    } catch {
+      next(new Error('unauthorized'));
+    }
+  });
+
+  io.on('connection', (socket) => {
+    const userId = socket.data.userId as string;
+    void socket.join(`user:${userId}`);
+    void service.getState(userId).then((state) => {
+      socket.emit(gameEvents.state, { state });
+    }).catch(() => {
+      socket.disconnect();
+    });
+
+    socket.on('chat:send', (input: { text?: string }) => {
+      void service.addChatMessage(userId, input?.text ?? '').then((message) => {
+        io.emit(gameEvents.chat, { message });
+      }).catch(() => {
+        socket.emit('action:error', { error: 'invalidInput' });
+      });
+    });
+  });
+}

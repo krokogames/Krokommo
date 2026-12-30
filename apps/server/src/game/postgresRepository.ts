@@ -1,0 +1,364 @@
+import { randomUUID } from 'node:crypto';
+import { Pool, type PoolClient } from 'pg';
+import type {
+  BattleRecord,
+  ChatMessage,
+  Guild,
+  Locale,
+  Player,
+  User
+} from '@krokommo/shared';
+import { schemaSql } from '../database/schema.js';
+import { createPlayer } from './engine.js';
+import type {
+  CreateAccountInput,
+  CreateGuildData,
+  GameRepository,
+  StoredUser
+} from './repository.js';
+
+interface UserRow {
+  id: string;
+  username: string;
+  password_hash: string;
+  locale: Locale;
+  created_at: Date;
+}
+
+interface PlayerRow {
+  id: string;
+  user_id: string;
+  name: string;
+  level: number;
+  xp: number;
+  gold: number;
+  honor: number;
+  health: number;
+  max_health: number;
+  attack: number;
+  defense: number;
+  guild_id: string | null;
+  story_chapter_index: number;
+  created_at: Date;
+}
+
+interface GuildRow {
+  id: string;
+  name: string;
+  tag: string;
+  description: string;
+  owner_user_id: string;
+  created_at: Date;
+}
+
+interface BattleRow {
+  id: string;
+  attacker_id: string;
+  attacker_name: string;
+  defender_id: string;
+  defender_name: string;
+  winner_id: string;
+  attacker_damage: number;
+  defender_damage: number;
+  gold_reward: number;
+  xp_reward: number;
+  honor_reward: number;
+  created_at: Date;
+}
+
+interface ChatRow {
+  id: string;
+  user_id: string;
+  username: string;
+  text: string;
+  created_at: Date;
+}
+
+function toSafeUser(row: UserRow): User {
+  return {
+    id: row.id,
+    username: row.username,
+    locale: row.locale,
+    createdAt: row.created_at.toISOString()
+  };
+}
+
+function toStoredUser(row: UserRow): StoredUser {
+  return { ...toSafeUser(row), passwordHash: row.password_hash };
+}
+
+function toPlayer(row: PlayerRow): Player {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    level: row.level,
+    xp: row.xp,
+    gold: row.gold,
+    honor: row.honor,
+    health: row.health,
+    maxHealth: row.max_health,
+    attack: row.attack,
+    defense: row.defense,
+    guildId: row.guild_id,
+    storyChapterIndex: row.story_chapter_index,
+    createdAt: row.created_at.toISOString()
+  };
+}
+
+function toGuild(row: GuildRow): Guild {
+  return {
+    id: row.id,
+    name: row.name,
+    tag: row.tag,
+    description: row.description,
+    ownerUserId: row.owner_user_id,
+    createdAt: row.created_at.toISOString()
+  };
+}
+
+function toBattle(row: BattleRow): BattleRecord {
+  return {
+    id: row.id,
+    attackerId: row.attacker_id,
+    attackerName: row.attacker_name,
+    defenderId: row.defender_id,
+    defenderName: row.defender_name,
+    winnerId: row.winner_id,
+    attackerDamage: row.attacker_damage,
+    defenderDamage: row.defender_damage,
+    goldReward: row.gold_reward,
+    xpReward: row.xp_reward,
+    honorReward: row.honor_reward,
+    createdAt: row.created_at.toISOString()
+  };
+}
+
+function toChatMessage(row: ChatRow): ChatMessage {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    username: row.username,
+    text: row.text,
+    createdAt: row.created_at.toISOString()
+  };
+}
+
+export class PostgresRepository implements GameRepository {
+  private readonly pool: Pool;
+
+  constructor(databaseUrl: string) {
+    this.pool = new Pool({ connectionString: databaseUrl });
+  }
+
+  async ensureSchema(): Promise<void> {
+    await this.pool.query(schemaSql);
+  }
+
+  async close(): Promise<void> {
+    await this.pool.end();
+  }
+
+  async createAccount(input: CreateAccountInput): Promise<{ user: User; player: Player }> {
+    return this.transaction(async (client) => {
+      const user: StoredUser = {
+        id: randomUUID(),
+        username: input.username,
+        passwordHash: input.passwordHash,
+        locale: input.locale,
+        createdAt: new Date().toISOString()
+      };
+      const player = createPlayer(user.id, user.username);
+      await client.query(
+        `INSERT INTO users (id, username, password_hash, locale, created_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [user.id, user.username, user.passwordHash, user.locale, user.createdAt]
+      );
+      await client.query(
+        `INSERT INTO players
+          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+        [
+          player.id,
+          player.userId,
+          player.name,
+          player.level,
+          player.xp,
+          player.gold,
+          player.honor,
+          player.health,
+          player.maxHealth,
+          player.attack,
+          player.defense,
+          player.guildId,
+          player.storyChapterIndex,
+          player.createdAt
+        ]
+      );
+      return { user: this.toSafeUser(user), player };
+    });
+  }
+
+  async findUserByUsername(username: string): Promise<StoredUser | null> {
+    const result = await this.pool.query<UserRow>(
+      'SELECT * FROM users WHERE lower(username) = lower($1)',
+      [username]
+    );
+    const row = result.rows[0];
+    return row ? toStoredUser(row) : null;
+  }
+
+  async findUserById(id: string): Promise<User | null> {
+    const result = await this.pool.query<UserRow>('SELECT * FROM users WHERE id = $1', [id]);
+    const row = result.rows[0];
+    return row ? toSafeUser(row) : null;
+  }
+
+  async getPlayerByUserId(userId: string): Promise<Player | null> {
+    const result = await this.pool.query<PlayerRow>('SELECT * FROM players WHERE user_id = $1', [userId]);
+    const row = result.rows[0];
+    return row ? toPlayer(row) : null;
+  }
+
+  async getPlayerById(id: string): Promise<Player | null> {
+    const result = await this.pool.query<PlayerRow>('SELECT * FROM players WHERE id = $1', [id]);
+    const row = result.rows[0];
+    return row ? toPlayer(row) : null;
+  }
+
+  async savePlayers(players: Player[]): Promise<void> {
+    await this.transaction(async (client) => {
+      for (const player of players) {
+        await client.query(
+          `UPDATE players SET
+            level = $2,
+            xp = $3,
+            gold = $4,
+            honor = $5,
+            health = $6,
+            max_health = $7,
+            attack = $8,
+            defense = $9,
+            guild_id = $10,
+            story_chapter_index = $11
+           WHERE id = $1`,
+          [
+            player.id,
+            player.level,
+            player.xp,
+            player.gold,
+            player.honor,
+            player.health,
+            player.maxHealth,
+            player.attack,
+            player.defense,
+            player.guildId,
+            player.storyChapterIndex
+          ]
+        );
+      }
+    });
+  }
+
+  async createGuild(input: CreateGuildData): Promise<Guild> {
+    return this.transaction(async (client) => {
+      const guild: Guild = {
+        id: randomUUID(),
+        name: input.name,
+        tag: input.tag.toUpperCase(),
+        description: input.description,
+        ownerUserId: input.ownerUserId,
+        createdAt: new Date().toISOString()
+      };
+      await client.query(
+        `INSERT INTO guilds (id, name, tag, description, owner_user_id, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [guild.id, guild.name, guild.tag, guild.description, guild.ownerUserId, guild.createdAt]
+      );
+      await client.query('UPDATE players SET guild_id = $2 WHERE user_id = $1', [input.ownerUserId, guild.id]);
+      return guild;
+    });
+  }
+
+  async getGuildById(id: string): Promise<Guild | null> {
+    const result = await this.pool.query<GuildRow>('SELECT * FROM guilds WHERE id = $1', [id]);
+    const row = result.rows[0];
+    return row ? toGuild(row) : null;
+  }
+
+  async addBattle(battle: BattleRecord): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO battles
+        (id, attacker_id, attacker_name, defender_id, defender_name, winner_id, attacker_damage, defender_damage, gold_reward, xp_reward, honor_reward, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [
+        battle.id,
+        battle.attackerId,
+        battle.attackerName,
+        battle.defenderId,
+        battle.defenderName,
+        battle.winnerId,
+        battle.attackerDamage,
+        battle.defenderDamage,
+        battle.goldReward,
+        battle.xpReward,
+        battle.honorReward,
+        battle.createdAt
+      ]
+    );
+  }
+
+  async listBattles(playerId: string, limit: number): Promise<BattleRecord[]> {
+    const result = await this.pool.query<BattleRow>(
+      `SELECT * FROM battles
+       WHERE attacker_id = $1::uuid OR defender_id = $1::text
+       ORDER BY created_at DESC
+       LIMIT $2`,
+      [playerId, limit]
+    );
+    return result.rows.map(toBattle);
+  }
+
+  async addChatMessage(message: ChatMessage): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO chat_messages (id, user_id, username, text, created_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [message.id, message.userId, message.username, message.text, message.createdAt]
+    );
+  }
+
+  async listChatMessages(limit: number): Promise<ChatMessage[]> {
+    const result = await this.pool.query<ChatRow>(
+      `SELECT * FROM (
+         SELECT * FROM chat_messages ORDER BY created_at DESC LIMIT $1
+       ) recent
+       ORDER BY created_at ASC`,
+      [limit]
+    );
+    return result.rows.map(toChatMessage);
+  }
+
+  private toSafeUser(user: StoredUser): User {
+    return {
+      id: user.id,
+      username: user.username,
+      locale: user.locale,
+      createdAt: user.createdAt
+    };
+  }
+
+  private async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}

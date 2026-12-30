@@ -1,0 +1,23 @@
+{
+  "name": "krokommo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @krokommo/shared && npm run build -w @krokommo/server && npm run build -w @krokommo/client",
+    "dev": "npm run build -w @krokommo/shared && concurrently -k \"npm run dev -w @krokommo/server\" \"npm run dev -w @krokommo/client\"",
+    "start": "npm run start -w @krokommo/server",
+    "test": "npm run build -w @krokommo/shared && vitest run",
+    "typecheck": "npm run build -w @krokommo/shared && npm run typecheck -w @krokommo/server && npm run typecheck -w @krokommo/client",
+    "db:migrate": "npm run db:migrate -w @krokommo/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3",
+    "vitest": "^5.1.2"
+  }
+}

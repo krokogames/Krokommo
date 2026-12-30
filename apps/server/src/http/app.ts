@@ -1,0 +1,99 @@
+import cors from 'cors';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { isLocale, storyChapters } from '@krokommo/shared';
+import type { Config } from '../config.js';
+import { HttpError } from '../errors.js';
+import type { GameService } from '../game/service.js';
+import { verifyToken } from '../security.js';
+
+interface AuthRequest extends Request {
+  userId: string;
+}
+
+type AsyncHandler = (req: Request, res: Response) => Promise<unknown>;
+
+function asyncRoute(handler: AsyncHandler) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    handler(req, res).catch(next);
+  };
+}
+
+export function createApp(service: GameService, config: Config) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(cors({ origin: config.clientUrl, credentials: true }));
+  app.use(express.json({ limit: '20kb' }));
+
+  const requireAuth = (req: Request, res: Response, next: NextFunction) => {
+    const header = req.headers.authorization;
+    if (!header?.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'invalidCredentials' });
+      return;
+    }
+    try {
+      const payload = verifyToken(header.slice(7), config.jwtSecret);
+      (req as AuthRequest).userId = payload.userId;
+      next();
+    } catch {
+      res.status(401).json({ error: 'invalidCredentials' });
+    }
+  };
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
+
+  app.get('/api/content/story', (req, res) => {
+    const locale = isLocale(req.query.locale) ? req.query.locale : 'en';
+    res.json(storyChapters[locale]);
+  });
+
+  app.post('/api/auth/register', asyncRoute(async (req, res) => {
+    const result = await service.register(req.body ?? {});
+    res.status(201).json(result);
+  }));
+
+  app.post('/api/auth/login', asyncRoute(async (req, res) => {
+    const result = await service.login(req.body ?? {});
+    res.json(result);
+  }));
+
+  app.get('/api/game/state', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.getState((req as AuthRequest).userId));
+  }));
+
+  app.post('/api/game/train', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.train((req as AuthRequest).userId));
+  }));
+
+  app.post('/api/game/fight', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.fight((req as AuthRequest).userId, req.body ?? {}));
+  }));
+
+  app.post('/api/game/upgrades', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.upgrade((req as AuthRequest).userId, req.body ?? {}));
+  }));
+
+  app.post('/api/game/guilds', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.createGuild((req as AuthRequest).userId, req.body ?? {}));
+  }));
+
+  app.post('/api/game/story/advance', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.advanceStory((req as AuthRequest).userId));
+  }));
+
+  app.get('/api/chat', requireAuth, asyncRoute(async (_req, res) => {
+    res.json({ messages: await service.listChatMessages() });
+  }));
+
+  app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (error instanceof HttpError) {
+      res.status(error.status).json({ error: error.code });
+      return;
+    }
+    console.error(error);
+    res.status(500).json({ error: 'errorGeneric' });
+  });
+
+  return app;
+}

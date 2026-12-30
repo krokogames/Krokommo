@@ -1,0 +1,65 @@
+import type {
+  AuthResponse,
+  ChatMessage,
+  CreateGuildInput,
+  FightInput,
+  GameState,
+  LoginInput,
+  RegisterInput,
+  UpgradeInput
+} from '@krokommo/shared';
+
+const tokenKey = 'krokommo.token';
+
+export class ApiError extends Error {
+  constructor(public readonly code: string) {
+    super(code);
+    this.name = 'ApiError';
+  }
+}
+
+export function getToken(): string | null {
+  return localStorage.getItem(tokenKey);
+}
+
+export function saveToken(token: string): void {
+  localStorage.setItem(tokenKey, token);
+}
+
+export function clearToken(): void {
+  localStorage.removeItem(tokenKey);
+}
+
+interface ApiOptions {
+  method?: string;
+  body?: unknown;
+}
+
+async function request<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const token = getToken();
+  const response = await fetch(`/api${path}`, {
+    method: options.method ?? 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body)
+  });
+  const data = await response.json().catch(() => ({})) as { error?: string };
+  if (!response.ok) {
+    throw new ApiError(data.error ?? 'errorGeneric');
+  }
+  return data as T;
+}
+
+export const api = {
+  register: (input: RegisterInput) => request<AuthResponse>('/auth/register', { method: 'POST', body: input }),
+  login: (input: LoginInput) => request<AuthResponse>('/auth/login', { method: 'POST', body: input }),
+  getState: () => request<GameState>('/game/state'),
+  train: () => request<{ state: GameState; xpGain: number }>('/game/train', { method: 'POST' }),
+  fight: (input: FightInput = {}) => request<{ state: GameState; battle: import('@krokommo/shared').BattleRecord }>('/game/fight', { method: 'POST', body: input }),
+  upgrade: (input: UpgradeInput) => request<{ state: GameState; cost: number }>('/game/upgrades', { method: 'POST', body: input }),
+  createGuild: (input: CreateGuildInput) => request<{ state: GameState }>('/game/guilds', { method: 'POST', body: input }),
+  advanceStory: () => request<{ state: GameState }>('/game/story/advance', { method: 'POST' }),
+  listChat: () => request<{ messages: ChatMessage[] }>('/chat')
+};
