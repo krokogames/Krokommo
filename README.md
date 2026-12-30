@@ -17,6 +17,7 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Gold, XP, honor, levels and stat upgrades
 - Guild creation
 - Graphical item shop with inventory and equipment bonuses
+- Character preview showing the equipped weapon, armor and trinket
 - Five-part original story with unlock requirements
 - Complete English and Czech UI and story content
 - REST API and Socket.IO real-time chat and state events
