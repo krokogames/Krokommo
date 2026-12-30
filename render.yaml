@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     healthCheckPath: /api/health
-    buildCommand: npm ci && npm run build -w @krokommo/shared && npm run build -w @krokommo/server && npm run build -w @krokommo/client
+    buildCommand: npm ci --include=dev && npm run build -w @krokommo/shared && npm run build -w @krokommo/server && npm run build -w @krokommo/client
     startCommand: node apps/server/dist/index.js
     envVars:
       - key: NODE_ENV
