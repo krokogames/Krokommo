@@ -41,6 +41,7 @@ export class InMemoryRepository implements GameRepository {
       username: input.username,
       passwordHash: input.passwordHash,
       locale: input.locale,
+      isAdmin: false,
       createdAt: new Date().toISOString()
     };
     const player = createPlayer(user.id, user.username);

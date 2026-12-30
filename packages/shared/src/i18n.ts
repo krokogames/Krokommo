@@ -3,6 +3,7 @@ import type { Locale } from './types.js';
 const en = {
   appTitle: 'Krokommo: The Shattered Crown',
   adminPanel: 'Admin panel',
+  notAdmin: 'You do not have admin permission.',
   saveConfig: 'Save config',
   addItem: 'Add item',
   invalidJson: 'Invalid JSON.',
@@ -148,6 +149,7 @@ export type TranslationKey = keyof typeof en;
 const cs: Record<TranslationKey, string> = {
   appTitle: 'Krokommo: Rozbitá koruna',
   adminPanel: 'Admin panel',
+  notAdmin: 'Nemáš admin oprávnění.',
   saveConfig: 'Uložit konfiguraci',
   addItem: 'Přidat předmět',
   invalidJson: 'Neplatný JSON.',

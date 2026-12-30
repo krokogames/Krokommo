@@ -66,6 +66,11 @@ export class GameService {
     await this.getConfig();
   }
 
+  async isAdmin(userId: string): Promise<boolean> {
+    const user = await this.repository.findUserById(userId);
+    return Boolean(user?.isAdmin);
+  }
+
   async getAdminConfig(): Promise<ShopConfig> {
     return this.getConfig();
   }
@@ -544,6 +549,7 @@ export class GameService {
       id: stored.id,
       username: stored.username,
       locale: stored.locale,
+      isAdmin: stored.isAdmin,
       createdAt: stored.createdAt
     };
   }

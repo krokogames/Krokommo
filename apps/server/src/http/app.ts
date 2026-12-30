@@ -6,7 +6,7 @@ import { isLocale, storyChapters } from '@krokommo/shared';
 import type { Config } from '../config.js';
 import { HttpError } from '../errors.js';
 import type { GameService } from '../game/service.js';
-import { signAdminToken, verifyAdminToken, verifyToken } from '../security.js';
+import { verifyToken } from '../security.js';
 
 interface AuthRequest extends Request {
   userId: string;
@@ -42,24 +42,25 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
   };
 
   const requireAdmin = (req: Request, res: Response, next: NextFunction) => {
+    const header = req.headers.authorization;
+    if (!header?.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'invalidCredentials' });
+      return;
+    }
     try {
-      const header = req.headers.authorization;
-      if (!header?.startsWith('Bearer ') || !verifyAdminToken(header.slice(7), config.adminJwtSecret)) {
-        res.status(401).json({ error: 'invalidCredentials' });
-        return;
-      }
-      next();
+      const payload = verifyToken(header.slice(7), config.jwtSecret);
+      void service.isAdmin(payload.userId).then((allowed) => {
+        if (!allowed) {
+          res.status(403).json({ error: 'notAdmin' });
+          return;
+        }
+        (req as AuthRequest).userId = payload.userId;
+        next();
+      }).catch(next);
     } catch {
       res.status(401).json({ error: 'invalidCredentials' });
     }
   };
-
-  app.post('/api/admin/login', asyncRoute(async (req, res) => {
-    if (req.body?.password !== config.adminPassword) {
-      throw new HttpError(401, 'invalidCredentials');
-    }
-    res.json({ token: signAdminToken(config.adminJwtSecret) });
-  }));
 
   app.get('/api/admin/config', requireAdmin, asyncRoute(async (_req, res) => {
     res.json(await service.getAdminConfig());

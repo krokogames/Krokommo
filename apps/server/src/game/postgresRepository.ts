@@ -24,6 +24,7 @@ interface UserRow {
   username: string;
   password_hash: string;
   locale: Locale;
+  is_admin: boolean;
   created_at: Date;
 }
 
@@ -99,6 +100,7 @@ function toSafeUser(row: UserRow): User {
     id: row.id,
     username: row.username,
     locale: row.locale,
+    isAdmin: row.is_admin,
     createdAt: row.created_at.toISOString()
   };
 }
@@ -204,13 +206,14 @@ export class PostgresRepository implements GameRepository {
         username: input.username,
         passwordHash: input.passwordHash,
         locale: input.locale,
+        isAdmin: false,
         createdAt: new Date().toISOString()
       };
       const player = createPlayer(user.id, user.username);
       await client.query(
-        `INSERT INTO users (id, username, password_hash, locale, created_at)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [user.id, user.username, user.passwordHash, user.locale, user.createdAt]
+        `INSERT INTO users (id, username, password_hash, locale, is_admin, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [user.id, user.username, user.passwordHash, user.locale, user.isAdmin, user.createdAt]
       );
       await client.query(
         `INSERT INTO players
@@ -396,6 +399,7 @@ export class PostgresRepository implements GameRepository {
       id: user.id,
       username: user.username,
       locale: user.locale,
+      isAdmin: user.isAdmin,
       createdAt: user.createdAt
     };
   }

@@ -40,7 +40,13 @@ Pokud chceš nasadit přímo větev PR #1:
 
 ## Admin panel
 
-Po nasazení otevři `/admin`. V Render dashboardu nastav `ADMIN_PASSWORD`; `ADMIN_JWT_SECRET` se vygeneruje automaticky. Admin panel umožňuje měnit hodiny rotace obchodu a editovat JSON katalogu předmětů.
+Po nasazení otevři `/admin` a přihlas se běžným uživatelským účtem. Admin oprávnění se nastaví v databázi:
+
+```sql
+UPDATE users SET is_admin = TRUE WHERE username = 'tvoje_prihlasovaci_jmeno';
+```
+
+Admin panel umožňuje měnit hodiny rotace obchodu, herní nastavení a editovat JSON katalogu předmětů.
 
 ## Free tier omezení
 

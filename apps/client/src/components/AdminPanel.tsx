@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ShopConfig } from '@krokommo/shared';
-import { adminApi, clearAdminToken, getAdminToken, saveAdminToken } from '../api.js';
+import { adminApi, api, ApiError, clearToken, getToken, saveToken } from '../api.js';
 import { useI18n } from '../i18n.js';
 
 export function AdminPanel() {
   const { t } = useI18n();
-  const [token, setToken] = useState<string | null>(() => getAdminToken());
+  const [token, setToken] = useState<string | null>(() => getToken());
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [config, setConfig] = useState<ShopConfig | null>(null);
   const [itemsText, setItemsText] = useState('');
@@ -22,7 +23,7 @@ export function AdminPanel() {
   useEffect(() => {
     if (token) {
       void loadConfig().catch(() => {
-        clearAdminToken();
+        clearToken();
         setToken(null);
       });
     }
@@ -33,12 +34,14 @@ export function AdminPanel() {
     setBusy(true);
     setError(null);
     try {
-      const result = await adminApi.login(password);
-      saveAdminToken(result.token);
+      const result = await api.login({ username, password });
+      saveToken(result.token);
       setToken(result.token);
       await loadConfig();
-    } catch {
-      setError(t('invalidCredentials'));
+    } catch (cause) {
+      clearToken();
+      setToken(null);
+      setError(cause instanceof ApiError && cause.code === 'notAdmin' ? t('notAdmin') : t('invalidCredentials'));
     } finally {
       setBusy(false);
     }
@@ -93,7 +96,7 @@ export function AdminPanel() {
   };
 
   const logout = () => {
-    clearAdminToken();
+    clearToken();
     setToken(null);
     setConfig(null);
   };
@@ -104,6 +107,7 @@ export function AdminPanel() {
         <h1>{t('adminPanel')}</h1>
         {!token ? (
           <form onSubmit={login} className="stack">
+            <label>{t('username')}<input value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
             <label>{t('password')}<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
             {error && <p className="error">{error}</p>}
             <button type="submit" className="primary" disabled={busy}>{t('login')}</button>
