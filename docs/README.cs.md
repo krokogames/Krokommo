@@ -19,7 +19,7 @@ Tento repozitář obsahuje kompletní hratelný vertikální řez a architekturu
 - Grafický obchod s předměty, inventář a bonusy za vybavení
 - Grafická postava zobrazující vybavenou zbraň, brnění a amulet
 - Hodinový tréning s odměnou XP a zlata
-- Hospoda s náhodně generovanými úkoly a odměnami předmětů
+- Hospoda s náhodně generovanými úkoly, náhodným trváním 5–30 minut a odměnami předmětů
 - Pětidílný původní příběh s podmínkami odemknutí
 - Kompletní anglické a české rozhraní i příběh
 - REST API a Socket.IO real-time chat a události stavu

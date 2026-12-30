@@ -39,6 +39,10 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
         'trainingAlreadyActive',
         'trainingRewardPending',
         'trainingNotFinished',
+        'questNotStarted',
+        'questNotFinished',
+        'questAlreadyActive',
+        'questRewardPending',
         'alreadyOwned',
         'needGold',
         'invalidInput'
@@ -96,6 +100,11 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
             {state.player.tavernQuests.map((quest) => {
               const template = getTavernTemplate(quest.templateId);
               const rewardItem = quest.itemRewardId ? getShopItem(quest.itemRewardId) : undefined;
+              const questFinishTime = quest.finishesAt ? new Date(quest.finishesAt).getTime() : 0;
+              const questFinished = Boolean(quest.startedAt && questFinishTime && questFinishTime <= now);
+              const questRemainingMinutes = quest.finishesAt
+                ? Math.max(0, Math.ceil((questFinishTime - now) / 60000))
+                : 0;
               return (
                 <article key={quest.id} className="quest-card">
                   <div className="quest-heading">
@@ -107,9 +116,24 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
                     +{quest.rewardXp} XP · +{quest.rewardGold} {t('gold')}
                     {rewardItem && ` · ${rewardItem.icon} ${t('itemReward')}`}
                   </p>
-                  <button type="button" className="primary" disabled={busy} onClick={() => void run(() => api.completeTavernQuest(quest.id), 'questCompleted')}>
-                    {t('completeQuest')}
-                  </button>
+                  <p className="muted">{t('questDuration', { minutes: quest.durationMinutes })}</p>
+                  {quest.startedAt && (
+                    <p className={questFinished ? 'victory' : 'muted'}>
+                      {questFinished ? t('questReady') : t('questActive')}
+                      {!questFinished && ` · ~${questRemainingMinutes} min`}
+                    </p>
+                  )}
+                  <div className="button-row">
+                    {!quest.startedAt ? (
+                      <button type="button" className="primary" disabled={busy} onClick={() => void run(() => api.startTavernQuest(quest.id), 'questActive')}>
+                        {t('startQuest')}
+                      </button>
+                    ) : (
+                      <button type="button" className="primary" disabled={busy || !questFinished} onClick={() => void run(() => api.completeTavernQuest(quest.id), 'questCompleted')}>
+                        {t('completeQuest')}
+                      </button>
+                    )}
+                  </div>
                 </article>
               );
             })}

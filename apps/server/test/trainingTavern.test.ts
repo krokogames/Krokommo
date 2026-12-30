@@ -30,7 +30,8 @@ describe('training and tavern', () => {
 
   it('generates tavern quests and grants random rewards', async () => {
     const repository = new InMemoryRepository();
-    const service = new GameService(repository, 'test-secret', () => new Date(), () => 0.1);
+    let now = new Date('2026-01-01T00:00:00.000Z');
+    const service = new GameService(repository, 'test-secret', () => now, () => 0.1);
     const registered = await service.register({
       username: 'hero',
       password: 'password123',
@@ -42,10 +43,38 @@ describe('training and tavern', () => {
     if (!quest) {
       throw new Error('Quest missing.');
     }
+    await expect(service.completeTavernQuest(registered.user.id, quest.id)).rejects.toMatchObject({
+      code: 'questNotStarted'
+    });
+    await service.startTavernQuest(registered.user.id, quest.id);
+    now = new Date(now.getTime() + quest.durationMinutes * 60 * 1000);
     const completed = await service.completeTavernQuest(registered.user.id, quest.id);
     expect(completed.state.player.gold).toBe(state.player.gold + quest.rewardGold);
     expect(completed.state.player.tavernQuests).toHaveLength(3);
     expect(completed.state.inventory).toHaveLength(1);
     expect(completed.state.inventory[0]?.itemId).toBe('rusty-sword');
+  });
+
+  it('allows arena and tavern actions while training', async () => {
+    const repository = new InMemoryRepository();
+    let now = new Date('2026-01-01T00:00:00.000Z');
+    const service = new GameService(repository, 'test-secret', () => now, () => 0.1);
+    const registered = await service.register({
+      username: 'hero',
+      password: 'password123',
+      locale: 'en'
+    });
+    await service.startTraining(registered.user.id);
+    await service.fight(registered.user.id, {});
+    const state = await service.getState(registered.user.id);
+    const quest = state.player.tavernQuests[0];
+    if (!quest) {
+      throw new Error('Quest missing.');
+    }
+    await service.startTavernQuest(registered.user.id, quest.id);
+    now = new Date(now.getTime() + quest.durationMinutes * 60 * 1000);
+    const completed = await service.completeTavernQuest(registered.user.id, quest.id);
+    expect(completed.state.player.training).not.toBeNull();
+    expect(completed.state.recentBattles).toHaveLength(1);
   });
 });

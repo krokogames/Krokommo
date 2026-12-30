@@ -73,7 +73,7 @@ export class GameService {
 
   async getState(userId: string): Promise<GameState> {
     let player = await this.requirePlayer(userId);
-    if (!player.tavernQuests?.length) {
+    if (!player.tavernQuests?.length || player.tavernQuests.some((quest) => !quest.durationMinutes)) {
       player = { ...player, tavernQuests: generateTavernQuests(this.random) };
       await this.repository.savePlayers([player]);
     }
@@ -125,11 +125,42 @@ export class GameService {
     };
   }
 
+  async startTavernQuest(userId: string, questId: string): Promise<ActionResult> {
+    const player = await this.requirePlayer(userId);
+    const quest = player.tavernQuests.find((candidate) => candidate.id === questId);
+    if (!quest) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (quest.startedAt) {
+      if (quest.finishesAt && new Date(quest.finishesAt).getTime() > this.now().getTime()) {
+        throw new HttpError(400, 'questAlreadyActive');
+      }
+      throw new HttpError(400, 'questRewardPending');
+    }
+    const startedAt = this.now();
+    const updatedQuest = {
+      ...quest,
+      startedAt: startedAt.toISOString(),
+      finishesAt: new Date(startedAt.getTime() + quest.durationMinutes * 60 * 1000).toISOString()
+    };
+    await this.repository.savePlayers([{
+      ...player,
+      tavernQuests: player.tavernQuests.map((candidate) => candidate.id === questId ? updatedQuest : candidate)
+    }]);
+    return { state: await this.getState(userId) };
+  }
+
   async completeTavernQuest(userId: string, questId: string): Promise<ActionResult> {
     const player = await this.requirePlayer(userId);
     const quest = player.tavernQuests.find((candidate) => candidate.id === questId);
     if (!quest) {
       throw new HttpError(400, 'invalidInput');
+    }
+    if (!quest.startedAt || !quest.finishesAt) {
+      throw new HttpError(400, 'questNotStarted');
+    }
+    if (new Date(quest.finishesAt).getTime() > this.now().getTime()) {
+      throw new HttpError(400, 'questNotFinished');
     }
     let inventory = await this.repository.listInventory(player.id);
     if (quest.itemRewardId) {

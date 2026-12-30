@@ -58,6 +58,7 @@ export const api = {
   getState: () => request<GameState>('/game/state'),
   startTraining: () => request<{ state: GameState }>('/game/training/start', { method: 'POST' }),
   claimTraining: () => request<{ state: GameState; rewardXp: number; rewardGold: number }>('/game/training/claim', { method: 'POST' }),
+  startTavernQuest: (questId: string) => request<{ state: GameState }>(`/game/tavern/quests/${questId}/start`, { method: 'POST' }),
   completeTavernQuest: (questId: string) => request<{ state: GameState }>(`/game/tavern/quests/${questId}/complete`, { method: 'POST' }),
   fight: (input: FightInput = {}) => request<{ state: GameState; battle: import('@krokommo/shared').BattleRecord }>('/game/fight', { method: 'POST', body: input }),
   upgrade: (input: UpgradeInput) => request<{ state: GameState; cost: number }>('/game/upgrades', { method: 'POST', body: input }),

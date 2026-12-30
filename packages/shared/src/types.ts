@@ -24,6 +24,9 @@ export interface TavernQuest {
   id: string;
   templateId: string;
   difficulty: number;
+  durationMinutes: number;
+  startedAt: string | null;
+  finishesAt: string | null;
   rewardXp: number;
   rewardGold: number;
   itemRewardId: string | null;
