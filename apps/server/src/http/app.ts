@@ -76,6 +76,18 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     res.json(await service.upgrade((req as AuthRequest).userId, req.body ?? {}));
   }));
 
+  app.post('/api/game/shop/buy', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.buyItem((req as AuthRequest).userId, req.body?.itemId ?? ''));
+  }));
+
+  app.post('/api/game/inventory/:inventoryItemId/equip', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.equipItem((req as AuthRequest).userId, req.params.inventoryItemId));
+  }));
+
+  app.post('/api/game/inventory/:inventoryItemId/unequip', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.unequipItem((req as AuthRequest).userId, req.params.inventoryItemId));
+  }));
+
   app.post('/api/game/guilds', requireAuth, asyncRoute(async (req, res) => {
     res.json(await service.createGuild((req as AuthRequest).userId, req.body ?? {}));
   }));

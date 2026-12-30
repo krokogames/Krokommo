@@ -16,6 +16,7 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Player statistics, training, PvE arena battles and PvP-ready battle records
 - Gold, XP, honor, levels and stat upgrades
 - Guild creation
+- Graphical item shop with inventory and equipment bonuses
 - Five-part original story with unlock requirements
 - Complete English and Czech UI and story content
 - REST API and Socket.IO real-time chat and state events
@@ -79,6 +80,9 @@ Open http://localhost:8080. Compose starts PostgreSQL, the API server and the ng
 | POST | `/api/game/train` | Train for XP |
 | POST | `/api/game/fight` | Fight an arena opponent or player |
 | POST | `/api/game/upgrades` | Upgrade a stat |
+| POST | `/api/game/shop/buy` | Buy an item |
+| POST | `/api/game/inventory/:id/equip` | Equip an item |
+| POST | `/api/game/inventory/:id/unequip` | Unequip an item |
 | POST | `/api/game/guilds` | Create a guild |
 | POST | `/api/game/story/advance` | Unlock the next story chapter |
 | GET | `/api/chat` | Load recent chat messages |

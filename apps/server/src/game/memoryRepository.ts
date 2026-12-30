@@ -3,6 +3,7 @@ import type {
   BattleRecord,
   ChatMessage,
   Guild,
+  InventoryItem,
   Player,
   User
 } from '@krokommo/shared';
@@ -21,6 +22,7 @@ function clone<T>(value: T): T {
 export class InMemoryRepository implements GameRepository {
   private readonly users = new Map<string, StoredUser>();
   private readonly players = new Map<string, Player>();
+  private readonly inventory = new Map<string, InventoryItem>();
   private readonly guilds = new Map<string, Guild>();
   private readonly battles = new Map<string, BattleRecord>();
   private readonly chatMessages = new Map<string, ChatMessage>();
@@ -76,6 +78,20 @@ export class InMemoryRepository implements GameRepository {
     for (const player of players) {
       this.players.set(player.id, clone(player));
     }
+  }
+
+  async savePlayerAndInventory(player: Player, items: InventoryItem[]): Promise<void> {
+    this.players.set(player.id, clone(player));
+    for (const item of items) {
+      this.inventory.set(item.id, clone(item));
+    }
+  }
+
+  async listInventory(playerId: string): Promise<InventoryItem[]> {
+    return [...this.inventory.values()]
+      .filter((item) => item.playerId === playerId)
+      .sort((a, b) => a.acquiredAt.localeCompare(b.acquiredAt))
+      .map(clone);
   }
 
   async createGuild(input: CreateGuildData): Promise<Guild> {

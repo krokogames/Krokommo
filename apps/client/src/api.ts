@@ -59,6 +59,9 @@ export const api = {
   train: () => request<{ state: GameState; xpGain: number }>('/game/train', { method: 'POST' }),
   fight: (input: FightInput = {}) => request<{ state: GameState; battle: import('@krokommo/shared').BattleRecord }>('/game/fight', { method: 'POST', body: input }),
   upgrade: (input: UpgradeInput) => request<{ state: GameState; cost: number }>('/game/upgrades', { method: 'POST', body: input }),
+  buyItem: (itemId: string) => request<{ state: GameState }>('/game/shop/buy', { method: 'POST', body: { itemId } }),
+  equipItem: (inventoryItemId: string) => request<{ state: GameState }>(`/game/inventory/${inventoryItemId}/equip`, { method: 'POST' }),
+  unequipItem: (inventoryItemId: string) => request<{ state: GameState }>(`/game/inventory/${inventoryItemId}/unequip`, { method: 'POST' }),
   createGuild: (input: CreateGuildInput) => request<{ state: GameState }>('/game/guilds', { method: 'POST', body: input }),
   advanceStory: () => request<{ state: GameState }>('/game/story/advance', { method: 'POST' }),
   listChat: () => request<{ messages: ChatMessage[] }>('/chat')

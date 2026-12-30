@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import {
+  getShopItem,
   isLocale,
   storyChapters,
   type BattleRecord,
@@ -8,6 +9,7 @@ import {
   type CreateGuildInput,
   type FightInput,
   type GameState,
+  type InventoryItem,
   type LoginInput,
   type RegisterInput,
   type UpgradeInput,
@@ -24,6 +26,7 @@ import {
   trainPlayer,
   upgradeCost
 } from './engine.js';
+import { addItemBonuses, removeItemBonuses } from './itemEngine.js';
 import type { GameRepository, StoredUser } from './repository.js';
 
 interface ActionResult {
@@ -70,7 +73,8 @@ export class GameService {
     const player = await this.requirePlayer(userId);
     const guild = player.guildId ? await this.repository.getGuildById(player.guildId) : null;
     const recentBattles = await this.repository.listBattles(player.id, 8);
-    return { player, guild, recentBattles };
+    const inventory = await this.repository.listInventory(player.id);
+    return { player, guild, recentBattles, inventory };
   }
 
   async train(userId: string): Promise<ActionResult & { xpGain: number }> {
@@ -162,6 +166,92 @@ export class GameService {
     const updated = applyUpgrade(player, input.stat);
     await this.repository.savePlayers([updated]);
     return { state: await this.getState(userId), cost };
+  }
+
+  async buyItem(userId: string, itemId: string): Promise<ActionResult> {
+    const player = await this.requirePlayer(userId);
+    const item = getShopItem(itemId);
+    if (!item) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const inventory = await this.repository.listInventory(player.id);
+    if (inventory.some((owned) => owned.itemId === item.id)) {
+      throw new HttpError(400, 'alreadyOwned');
+    }
+    if (player.gold < item.price) {
+      throw new HttpError(400, 'needGold');
+    }
+    const inventoryItem: InventoryItem = {
+      id: randomUUID(),
+      playerId: player.id,
+      itemId: item.id,
+      equipped: false,
+      acquiredAt: new Date().toISOString()
+    };
+    const updated = { ...player, gold: player.gold - item.price };
+    await this.repository.savePlayerAndInventory(updated, [...inventory, inventoryItem]);
+    return { state: await this.getState(userId) };
+  }
+
+  async equipItem(userId: string, inventoryItemId: string): Promise<ActionResult> {
+    const player = await this.requirePlayer(userId);
+    const inventory = await this.repository.listInventory(player.id);
+    const target = inventory.find((item) => item.id === inventoryItemId);
+    if (!target) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const item = getShopItem(target.itemId);
+    if (!item) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (target.equipped) {
+      return { state: await this.getState(userId) };
+    }
+    const sameSlot = inventory.filter((candidate) => {
+      const definition = getShopItem(candidate.itemId);
+      return candidate.equipped && candidate.id !== target.id && definition?.slot === item.slot;
+    });
+    let updated = player;
+    for (const equipped of sameSlot) {
+      const definition = getShopItem(equipped.itemId);
+      if (definition) {
+        updated = removeItemBonuses(updated, definition);
+      }
+    }
+    updated = addItemBonuses(updated, item);
+    const updatedInventory = inventory.map((candidate) => {
+      if (candidate.id === target.id) {
+        return { ...candidate, equipped: true };
+      }
+      if (sameSlot.some((equipped) => equipped.id === candidate.id)) {
+        return { ...candidate, equipped: false };
+      }
+      return candidate;
+    });
+    await this.repository.savePlayerAndInventory(updated, updatedInventory);
+    return { state: await this.getState(userId) };
+  }
+
+  async unequipItem(userId: string, inventoryItemId: string): Promise<ActionResult> {
+    const player = await this.requirePlayer(userId);
+    const inventory = await this.repository.listInventory(player.id);
+    const target = inventory.find((item) => item.id === inventoryItemId);
+    if (!target) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const item = getShopItem(target.itemId);
+    if (!item) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (!target.equipped) {
+      return { state: await this.getState(userId) };
+    }
+    const updated = removeItemBonuses(player, item);
+    const updatedInventory = inventory.map((candidate) => {
+      return candidate.id === target.id ? { ...candidate, equipped: false } : candidate;
+    });
+    await this.repository.savePlayerAndInventory(updated, updatedInventory);
+    return { state: await this.getState(userId) };
   }
 
   async createGuild(userId: string, input: CreateGuildInput) {
