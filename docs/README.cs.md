@@ -6,6 +6,8 @@ Tento repozitář obsahuje kompletní hratelný vertikální řez a architekturu
 
 [English documentation](../README.md)
 
+[Podrobný průvodce kódem](CODE-GUIDE.md) vysvětluje strukturu projektu a jednotlivé funkce.
+
 ## Funkce
 
 - Registrace a přihlášení s hashováním hesel scrypt a JWT relacemi
