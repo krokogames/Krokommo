@@ -10,6 +10,7 @@ import { io, type Socket } from 'socket.io-client';
 import { api, ApiError, getToken } from '../api.js';
 import { useI18n } from '../i18n.js';
 import { Chat } from './Chat.js';
+import { CharacterPreview } from './CharacterPreview.js';
 import { Shop } from './Shop.js';
 
 interface GameScreenProps {
@@ -161,6 +162,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
         <section className="panel">
           <h2>{t('playerStats')}</h2>
           <p className="player-name">{player.name}</p>
+          <CharacterPreview inventory={state.inventory} />
           <dl className="stats-grid">
             <div><dt>{t('level')}</dt><dd>{player.level}</dd></div>
             <div><dt>{t('xp')}</dt><dd>{player.xp}</dd></div>

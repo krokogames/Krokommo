@@ -259,6 +259,11 @@ Hlavní herní obrazovka:
 - Při událostech `battle` a `story` znovu načte herní stav.
 - Přepíná jazyk a odhlašuje uživatele.
 
+### `src/components/CharacterPreview.tsx`
+
+- Vykreslí SVG postavu a zobrazí na ní vybavenou zbraň, brnění a amulet.
+- Používá `getEquippedItems()` ze shared balíčku.
+
 ### `src/components/Shop.tsx`
 
 - Zobrazí grafické karty předmětů s ikonou, vzácností, cenou a bonusy.

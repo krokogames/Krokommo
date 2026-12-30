@@ -17,6 +17,7 @@ Tento repozitář obsahuje kompletní hratelný vertikální řez a architekturu
 - Zlato, XP, čest, úrovně a vylepšení statistik
 - Vytváření gild
 - Grafický obchod s předměty, inventář a bonusy za vybavení
+- Grafická postava zobrazující vybavenou zbraň, brnění a amulet
 - Pětidílný původní příběh s podmínkami odemknutí
 - Kompletní anglické a české rozhraní i příběh
 - REST API a Socket.IO real-time chat a události stavu

@@ -1,4 +1,4 @@
-import type { ItemDefinition } from './types.js';
+import type { InventoryItem, ItemDefinition } from './types.js';
 
 export const shopItems: ItemDefinition[] = [
   {
@@ -95,4 +95,11 @@ export const shopItems: ItemDefinition[] = [
 
 export function getShopItem(itemId: string): ItemDefinition | undefined {
   return shopItems.find((item) => item.id === itemId);
+}
+
+export function getEquippedItems(inventory: InventoryItem[]): ItemDefinition[] {
+  return inventory
+    .filter((inventoryItem) => inventoryItem.equipped)
+    .map((inventoryItem) => getShopItem(inventoryItem.itemId))
+    .filter((item): item is ItemDefinition => Boolean(item));
 }
