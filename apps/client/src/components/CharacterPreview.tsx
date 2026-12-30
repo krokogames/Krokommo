@@ -1,4 +1,4 @@
-import { getEquippedItems, type InventoryItem } from '@krokommo/shared';
+import { getEquippedItems, type InventoryItem, type ItemDefinition } from '@krokommo/shared';
 import { useI18n } from '../i18n.js';
 
 export function CharacterPreview({ inventory }: { inventory: InventoryItem[] }) {
@@ -7,6 +7,15 @@ export function CharacterPreview({ inventory }: { inventory: InventoryItem[] }) 
   const weapon = equipped.find((item) => item.slot === 'weapon');
   const armor = equipped.find((item) => item.slot === 'armor');
   const trinket = equipped.find((item) => item.slot === 'trinket');
+  const helmet = equipped.find((item) => item.slot === 'helmet');
+  const gloves = equipped.find((item) => item.slot === 'gloves');
+  const belt = equipped.find((item) => item.slot === 'belt');
+  const boots = equipped.find((item) => item.slot === 'boots');
+  const equipmentColor = (item?: ItemDefinition) => item?.rarity === 'epic'
+    ? '#b58ae0'
+    : item?.rarity === 'rare'
+      ? '#6f9fd8'
+      : '#8b5a2b';
   const bladeColor = weapon?.id === 'gladiator-blade'
     ? '#f0cc82'
     : weapon?.id === 'iron-sword'
@@ -31,10 +40,26 @@ export function CharacterPreview({ inventory }: { inventory: InventoryItem[] }) 
         )}
         <rect x="58" y="138" width="22" height="82" rx="11" fill="#6b4f3a" />
         <rect x="160" y="138" width="22" height="82" rx="11" fill="#6b4f3a" />
+        {gloves && (
+          <>
+            <circle cx="69" cy="220" r="12" fill={equipmentColor(gloves)} />
+            <circle cx="171" cy="220" r="12" fill={equipmentColor(gloves)} />
+          </>
+        )}
+        {belt && <rect x="80" y="194" width="80" height="14" rx="4" fill={equipmentColor(belt)} stroke="#d8a94e" strokeWidth="2" />}
         <circle cx="120" cy="92" r="40" fill="#c98e5a" />
+        {helmet && (
+          <path d="M80 92 Q120 42 160 92 L160 104 Q120 82 80 104 Z" fill={equipmentColor(helmet)} stroke="#d8a94e" strokeWidth="2" />
+        )}
         <circle cx="105" cy="88" r="4" fill="#171310" />
         <circle cx="135" cy="88" r="4" fill="#171310" />
         <path d="M108 108 Q120 116 132 108" fill="none" stroke="#171310" strokeWidth="3" strokeLinecap="round" />
+        {boots && (
+          <>
+            <rect x="91" y="250" width="24" height="34" rx="8" fill={equipmentColor(boots)} />
+            <rect x="125" y="250" width="24" height="34" rx="8" fill={equipmentColor(boots)} />
+          </>
+        )}
         {weapon && (
           <g transform="translate(178 164) rotate(18)">
             <rect x="-4" y="-78" width="8" height="82" rx="3" fill={bladeColor} />

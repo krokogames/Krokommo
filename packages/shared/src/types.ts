@@ -48,6 +48,7 @@ export interface Player {
   storyChapterIndex: number;
   training: TrainingSession | null;
   tavernQuests: TavernQuest[];
+  shopRotation: ShopRotation | null;
   createdAt: string;
 }
 
@@ -83,7 +84,13 @@ export interface ChatMessage {
   createdAt: string;
 }
 
-export type ItemSlot = 'weapon' | 'armor' | 'trinket';
+export type ItemSlot = 'weapon' | 'armor' | 'helmet' | 'gloves' | 'belt' | 'boots' | 'trinket';
+
+export interface ShopRotation {
+  startedAt: string;
+  finishesAt: string;
+  itemIds: string[];
+}
 export type ItemRarity = 'common' | 'rare' | 'epic';
 
 export interface ItemDefinition {

@@ -16,7 +16,8 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Player statistics, training, PvE arena battles and PvP-ready battle records
 - Gold, XP, honor, levels and stat upgrades
 - Guild creation
-- Graphical item shop with inventory and equipment bonuses
+- Expanded item catalog with weapons, armor, helmets, gloves, belts and boots
+- Graphical item shop with inventory, equipment bonuses and a random rotation every five hours
 - Character preview showing the equipped weapon, armor and trinket
 - One-hour training with XP and gold rewards; arena and tavern quests are blocked until rewards are claimed
 - Tavern with randomly generated quests, random 5–30 minute durations and item rewards
