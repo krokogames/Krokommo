@@ -35,6 +35,20 @@ interface ActionResult {
   state: GameState;
 }
 
+const defaultShopConfig: ShopConfig = {
+  items: shopItems,
+  rotationHours: 5,
+  trainingDurationMinutes: 60,
+  trainingRewardXp: 60,
+  trainingRewardGold: 25,
+  tavernQuestCount: 3,
+  tavernMinDurationMinutes: 5,
+  tavernMaxDurationMinutes: 30,
+  arenaEnabled: true,
+  tavernEnabled: true,
+  registrationEnabled: true
+};
+
 export class GameService {
   readonly events = new EventEmitter();
   private config: ShopConfig | null = null;
@@ -73,9 +87,9 @@ export class GameService {
     if (!this.config) {
       const stored = await this.repository.getShopConfig();
       if (stored) {
-        this.config = stored;
+        this.config = { ...defaultShopConfig, ...stored };
       } else {
-        this.config = { items: shopItems, rotationHours: 5 };
+        this.config = defaultShopConfig;
         await this.repository.saveShopConfig(this.config);
       }
     }
@@ -83,6 +97,10 @@ export class GameService {
   }
 
   async register(input: RegisterInput) {
+    const config = await this.getConfig();
+    if (!config.registrationEnabled) {
+      throw new HttpError(503, 'registrationDisabled');
+    }
     const username = input.username?.trim() ?? '';
     const password = input.password ?? '';
     if (!/^[a-zA-Z0-9_.-]{3,20}$/.test(username) || password.length < 8 || !isLocale(input.locale)) {
@@ -113,7 +131,13 @@ export class GameService {
     let player = await this.requirePlayer(userId);
     let changed = false;
     if (!player.tavernQuests?.length || player.tavernQuests.some((quest) => !quest.durationMinutes)) {
-      player = { ...player, tavernQuests: generateTavernQuests(this.random, config.items) };
+      player = {
+        ...player,
+        tavernQuests: generateTavernQuests(this.random, config.items, config.tavernQuestCount, {
+          min: config.tavernMinDurationMinutes,
+          max: config.tavernMaxDurationMinutes
+        })
+      };
       changed = true;
     }
     if (!player.shopRotation || new Date(player.shopRotation.finishesAt).getTime() <= this.now().getTime()) {
@@ -134,10 +158,11 @@ export class GameService {
     const guild = player.guildId ? await this.repository.getGuildById(player.guildId) : null;
     const recentBattles = await this.repository.listBattles(player.id, 8);
     const inventory = await this.repository.listInventory(player.id);
-    return { player, guild, recentBattles, inventory, items: config.items, shopRotationHours: config.rotationHours };
+    return { player, guild, recentBattles, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
   }
 
   async startTraining(userId: string): Promise<ActionResult> {
+    const config = await this.getConfig();
     const player = await this.requirePlayer(userId);
     if (player.training) {
       if (new Date(player.training.finishesAt).getTime() > this.now().getTime()) {
@@ -148,9 +173,9 @@ export class GameService {
     const startedAt = this.now();
     const training = {
       startedAt: startedAt.toISOString(),
-      finishesAt: new Date(startedAt.getTime() + 60 * 60 * 1000).toISOString(),
-      rewardXp: 50 + player.level * 10,
-      rewardGold: 20 + player.level * 5
+      finishesAt: new Date(startedAt.getTime() + config.trainingDurationMinutes * 60 * 1000).toISOString(),
+      rewardXp: config.trainingRewardXp,
+      rewardGold: config.trainingRewardGold
     };
     await this.repository.savePlayers([{ ...player, training }]);
     return { state: await this.getState(userId) };
@@ -180,6 +205,10 @@ export class GameService {
   }
 
   async startTavernQuest(userId: string, questId: string): Promise<ActionResult> {
+    const config = await this.getConfig();
+    if (!config.tavernEnabled) {
+      throw new HttpError(403, 'tavernDisabled');
+    }
     const player = await this.requirePlayer(userId);
     if (player.training) {
       throw new HttpError(400, 'trainingBlocksActions');
@@ -209,6 +238,9 @@ export class GameService {
 
   async completeTavernQuest(userId: string, questId: string): Promise<ActionResult> {
     const config = await this.getConfig();
+    if (!config.tavernEnabled) {
+      throw new HttpError(403, 'tavernDisabled');
+    }
     const player = await this.requirePlayer(userId);
     if (player.training) {
       throw new HttpError(400, 'trainingBlocksActions');
@@ -242,7 +274,10 @@ export class GameService {
       gold: player.gold + quest.rewardGold,
       tavernQuests: [
         ...player.tavernQuests.filter((candidate) => candidate.id !== questId),
-        generateTavernQuest(this.random, config.items)
+        generateTavernQuest(this.random, config.items, {
+          min: config.tavernMinDurationMinutes,
+          max: config.tavernMaxDurationMinutes
+        })
       ]
     });
     await this.repository.savePlayerAndInventory(updated, inventory);
@@ -250,6 +285,10 @@ export class GameService {
   }
 
   async fight(userId: string, input: FightInput): Promise<ActionResult & { battle: BattleRecord }> {
+    const config = await this.getConfig();
+    if (!config.arenaEnabled) {
+      throw new HttpError(403, 'arenaDisabled');
+    }
     const attacker = await this.requirePlayer(userId);
     if (attacker.training) {
       throw new HttpError(400, 'trainingBlocksActions');

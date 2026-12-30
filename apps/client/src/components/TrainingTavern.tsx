@@ -39,6 +39,7 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
         'trainingRewardPending',
         'trainingNotFinished',
         'trainingBlocksActions',
+        'tavernDisabled',
         'questNotStarted',
         'questNotFinished',
         'questAlreadyActive',
@@ -72,7 +73,7 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
             <p className={finished ? 'victory' : 'muted'}>
               {finished ? t('trainingReady') : t('trainingActive')}
             </p>
-            <p>{t('trainingDuration')} · {t('level')} {state.player.level}</p>
+            <p>{t('trainingDuration', { minutes: state.config.trainingDurationMinutes })} · {t('level')} {state.player.level}</p>
             <p>
               +{training.rewardXp} XP · +{training.rewardGold} {t('gold')}
               {!finished && ` · ~${remainingMinutes} min`}
@@ -84,7 +85,7 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
           </div>
         ) : (
           <div className="training-status">
-            <p>{t('trainingDuration')}</p>
+            <p>{t('trainingDuration', { minutes: state.config.trainingDurationMinutes })}</p>
             <button type="button" className="primary" disabled={busy} onClick={() => void run(() => api.startTraining(), 'trainingActive')}>
               {t('startTraining')}
             </button>

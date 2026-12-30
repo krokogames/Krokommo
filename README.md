@@ -19,7 +19,7 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Expanded item catalog with weapons, armor, helmets, gloves, belts and boots
 - Graphical item shop with inventory, equipment bonuses and a random rotation every five hours
 - Character preview showing the equipped weapon, armor and trinket
-- Admin panel at `/admin` for shop rotation and item catalog configuration
+- Admin panel at `/admin` for shop rotation, item catalog, training, tavern, arena and registration settings
 - One-hour training with XP and gold rewards; arena and tavern quests are blocked until rewards are claimed
 - Tavern with randomly generated quests, random 5–30 minute durations and item rewards
 - Five-part original story with unlock requirements

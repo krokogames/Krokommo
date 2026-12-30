@@ -83,6 +83,7 @@ interface ShopConfigRow {
   id: number;
   items: ShopConfig['items'];
   rotation_hours: number;
+  settings: ShopConfig;
 }
 
 interface InventoryRow {
@@ -167,7 +168,8 @@ function toChatMessage(row: ChatRow): ChatMessage {
 }
 
 function toShopConfig(row: ShopConfigRow): ShopConfig {
-  return { items: row.items, rotationHours: row.rotation_hours };
+  const { items: _items, rotationHours: _rotationHours, ...settings } = row.settings;
+  return { items: row.items, rotationHours: row.rotation_hours, ...settings };
 }
 
 function toInventoryItem(row: InventoryRow): InventoryItem {
@@ -380,11 +382,12 @@ export class PostgresRepository implements GameRepository {
   }
 
   async saveShopConfig(config: ShopConfig): Promise<void> {
+    const { items, rotationHours, ...settings } = config;
     await this.pool.query(
-      `INSERT INTO shop_config (id, items, rotation_hours)
-       VALUES (1, $1, $2)
-       ON CONFLICT (id) DO UPDATE SET items = EXCLUDED.items, rotation_hours = EXCLUDED.rotation_hours`,
-      [JSON.stringify(config.items), config.rotationHours]
+      `INSERT INTO shop_config (id, items, rotation_hours, settings)
+       VALUES (1, $1, $2, $3)
+       ON CONFLICT (id) DO UPDATE SET items = EXCLUDED.items, rotation_hours = EXCLUDED.rotation_hours, settings = EXCLUDED.settings`,
+      [JSON.stringify(items), rotationHours, JSON.stringify(settings)]
     );
   }
 

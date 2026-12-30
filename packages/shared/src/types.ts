@@ -117,6 +117,15 @@ export interface InventoryItem {
 export interface ShopConfig {
   items: ItemDefinition[];
   rotationHours: number;
+  trainingDurationMinutes: number;
+  trainingRewardXp: number;
+  trainingRewardGold: number;
+  tavernQuestCount: number;
+  tavernMinDurationMinutes: number;
+  tavernMaxDurationMinutes: number;
+  arenaEnabled: boolean;
+  tavernEnabled: boolean;
+  registrationEnabled: boolean;
 }
 
 export interface GameState {
@@ -126,6 +135,7 @@ export interface GameState {
   inventory: InventoryItem[];
   items: ItemDefinition[];
   shopRotationHours: number;
+  config: ShopConfig;
 }
 
 export interface AuthResponse {
