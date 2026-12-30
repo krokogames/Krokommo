@@ -12,6 +12,7 @@ import { useI18n } from '../i18n.js';
 import { Chat } from './Chat.js';
 import { CharacterPreview } from './CharacterPreview.js';
 import { Shop } from './Shop.js';
+import { TrainingTavern } from './TrainingTavern.js';
 
 interface GameScreenProps {
   state: GameState;
@@ -53,20 +54,6 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
     setError(code === 'invalidCredentials' || code === 'usernameTaken' || code === 'invalidInput' || code === 'needGold' ? code : 'errorGeneric');
     setShowError(true);
     setNotice(null);
-  };
-
-  const train = async () => {
-    setBusy(true);
-    setShowError(false);
-    try {
-      const result = await api.train();
-      onState(result.state);
-      setNotice(t('trainingResult', { xp: result.xpGain }));
-    } catch (cause) {
-      handleError(cause);
-    } finally {
-      setBusy(false);
-    }
   };
 
   const fight = async () => {
@@ -173,7 +160,6 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
             <div><dt>{t('defense')}</dt><dd>{player.defense}</dd></div>
           </dl>
           <div className="button-row">
-            <button type="button" className="primary" onClick={() => void train()} disabled={busy}>{t('train')}</button>
             <button type="button" className="primary" onClick={() => void fight()} disabled={busy}>{t('fight')}</button>
           </div>
           <div className="button-row upgrades">
@@ -203,6 +189,8 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
             <p>{t('storyComplete')}</p>
           )}
         </section>
+
+        <TrainingTavern state={state} onState={onState} />
 
         <Shop state={state} onState={onState} />
 

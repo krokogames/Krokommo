@@ -23,10 +23,10 @@ import {
   battleRewards,
   createOpponent,
   resolveBattle,
-  trainPlayer,
   upgradeCost
 } from './engine.js';
 import { addItemBonuses, removeItemBonuses } from './itemEngine.js';
+import { generateTavernQuest, generateTavernQuests } from './tavernEngine.js';
 import type { GameRepository, StoredUser } from './repository.js';
 
 interface ActionResult {
@@ -38,7 +38,9 @@ export class GameService {
 
   constructor(
     private readonly repository: GameRepository,
-    private readonly jwtSecret: string
+    private readonly jwtSecret: string,
+    private readonly now: () => Date = () => new Date(),
+    private readonly random: () => number = Math.random
   ) {
     this.events.setMaxListeners(100);
   }
@@ -70,18 +72,89 @@ export class GameService {
   }
 
   async getState(userId: string): Promise<GameState> {
-    const player = await this.requirePlayer(userId);
+    let player = await this.requirePlayer(userId);
+    if (!player.tavernQuests?.length) {
+      player = { ...player, tavernQuests: generateTavernQuests(this.random) };
+      await this.repository.savePlayers([player]);
+    }
     const guild = player.guildId ? await this.repository.getGuildById(player.guildId) : null;
     const recentBattles = await this.repository.listBattles(player.id, 8);
     const inventory = await this.repository.listInventory(player.id);
     return { player, guild, recentBattles, inventory };
   }
 
-  async train(userId: string): Promise<ActionResult & { xpGain: number }> {
+  async startTraining(userId: string): Promise<ActionResult> {
     const player = await this.requirePlayer(userId);
-    const result = trainPlayer(player);
-    await this.repository.savePlayers([result.player]);
-    return { state: await this.getState(userId), xpGain: result.xpGain };
+    if (player.training) {
+      if (new Date(player.training.finishesAt).getTime() > this.now().getTime()) {
+        throw new HttpError(400, 'trainingAlreadyActive');
+      }
+      throw new HttpError(400, 'trainingRewardPending');
+    }
+    const startedAt = this.now();
+    const training = {
+      startedAt: startedAt.toISOString(),
+      finishesAt: new Date(startedAt.getTime() + 60 * 60 * 1000).toISOString(),
+      rewardXp: 50 + player.level * 10,
+      rewardGold: 20 + player.level * 5
+    };
+    await this.repository.savePlayers([{ ...player, training }]);
+    return { state: await this.getState(userId) };
+  }
+
+  async claimTraining(userId: string): Promise<ActionResult & { rewardXp: number; rewardGold: number }> {
+    const player = await this.requirePlayer(userId);
+    const training = player.training;
+    if (!training) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (new Date(training.finishesAt).getTime() > this.now().getTime()) {
+      throw new HttpError(400, 'trainingNotFinished');
+    }
+    const updated = applyLevelUps({
+      ...player,
+      xp: player.xp + training.rewardXp,
+      gold: player.gold + training.rewardGold,
+      training: null
+    });
+    await this.repository.savePlayers([updated]);
+    return {
+      state: await this.getState(userId),
+      rewardXp: training.rewardXp,
+      rewardGold: training.rewardGold
+    };
+  }
+
+  async completeTavernQuest(userId: string, questId: string): Promise<ActionResult> {
+    const player = await this.requirePlayer(userId);
+    const quest = player.tavernQuests.find((candidate) => candidate.id === questId);
+    if (!quest) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    let inventory = await this.repository.listInventory(player.id);
+    if (quest.itemRewardId) {
+      const item = getShopItem(quest.itemRewardId);
+      if (item) {
+        inventory = [...inventory, {
+          id: randomUUID(),
+          playerId: player.id,
+          itemId: item.id,
+          equipped: false,
+          acquiredAt: this.now().toISOString()
+        }];
+      }
+    }
+    const updated = applyLevelUps({
+      ...player,
+      xp: player.xp + quest.rewardXp,
+      gold: player.gold + quest.rewardGold,
+      tavernQuests: [
+        ...player.tavernQuests.filter((candidate) => candidate.id !== questId),
+        generateTavernQuest(this.random)
+      ]
+    });
+    await this.repository.savePlayerAndInventory(updated, inventory);
+    return { state: await this.getState(userId) };
   }
 
   async fight(userId: string, input: FightInput): Promise<ActionResult & { battle: BattleRecord }> {

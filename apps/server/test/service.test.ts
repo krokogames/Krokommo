@@ -5,10 +5,12 @@ import { GameService } from '../src/game/service.js';
 describe('game service', () => {
   let repository: InMemoryRepository;
   let service: GameService;
+  let now: Date;
 
   beforeEach(() => {
     repository = new InMemoryRepository();
-    service = new GameService(repository, 'test-secret');
+    now = new Date('2026-01-01T00:00:00.000Z');
+    service = new GameService(repository, 'test-secret', () => now);
   });
 
   it('registers and logs in a player', async () => {
@@ -37,8 +39,12 @@ describe('game service', () => {
       password: 'password123',
       locale: 'cs'
     });
-    const trained = await service.train(registered.user.id);
-    expect(trained.xpGain).toBeGreaterThan(0);
+    const started = await service.startTraining(registered.user.id);
+    expect(started.state.player.training?.rewardXp).toBeGreaterThan(0);
+    now = new Date(now.getTime() + 60 * 60 * 1000);
+    const claimed = await service.claimTraining(registered.user.id);
+    expect(claimed.rewardXp).toBeGreaterThan(0);
+    expect(claimed.state.player.training).toBeNull();
 
     const fight = await service.fight(registered.user.id, {});
     expect(fight.battle.attackerName).toBe('hero');

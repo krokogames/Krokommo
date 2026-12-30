@@ -18,6 +18,8 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Guild creation
 - Graphical item shop with inventory and equipment bonuses
 - Character preview showing the equipped weapon, armor and trinket
+- One-hour training with XP and gold rewards
+- Tavern with randomly generated quests and item rewards
 - Five-part original story with unlock requirements
 - Complete English and Czech UI and story content
 - REST API and Socket.IO real-time chat and state events
@@ -78,7 +80,9 @@ Open http://localhost:8080. Compose starts PostgreSQL, the API server and the ng
 | POST | `/api/auth/register` | Create account |
 | POST | `/api/auth/login` | Log in |
 | GET | `/api/game/state` | Load player state |
-| POST | `/api/game/train` | Train for XP |
+| POST | `/api/game/training/start` | Start one-hour training |
+| POST | `/api/game/training/claim` | Claim training rewards |
+| POST | `/api/game/tavern/quests/:id/complete` | Complete a random tavern quest |
 | POST | `/api/game/fight` | Fight an arena opponent or player |
 | POST | `/api/game/upgrades` | Upgrade a stat |
 | POST | `/api/game/shop/buy` | Buy an item |

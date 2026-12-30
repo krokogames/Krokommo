@@ -23,6 +23,8 @@ export function createPlayer(userId: string, username: string): Player {
     defense: 5,
     guildId: null,
     storyChapterIndex: 0,
+    training: null,
+    tavernQuests: [],
     createdAt: new Date().toISOString()
   };
 }
@@ -45,6 +47,8 @@ export function createOpponent(player: Player, locale: Locale): Player {
     defense: 4 + template.level * 2,
     guildId: null,
     storyChapterIndex: 0,
+    training: null,
+    tavernQuests: [],
     createdAt: new Date().toISOString()
   };
 }
