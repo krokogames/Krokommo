@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AuthResponse, GameState } from '@krokommo/shared';
 import { api, clearToken, getToken, saveToken } from './api.js';
+import { AdminPanel } from './components/AdminPanel.js';
 import { AuthScreen } from './components/AuthScreen.js';
 import { GameScreen } from './components/GameScreen.js';
 import { useI18n } from './i18n.js';
@@ -37,6 +38,10 @@ export function App() {
     setToken(null);
     setState(null);
   };
+
+  if (window.location.pathname.startsWith('/admin')) {
+    return <AdminPanel />;
+  }
 
   if (checking) {
     return <main className="auth-screen"><p className="loading">{t('connecting')}</p></main>;

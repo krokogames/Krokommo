@@ -29,6 +29,15 @@ export function signToken(payload: TokenPayload, secret: string): string {
   return jwt.sign(payload, secret, { expiresIn: 60 * 60 * 24 * 7 });
 }
 
+export function signAdminToken(secret: string): string {
+  return jwt.sign({ admin: true }, secret, { expiresIn: 60 * 60 });
+}
+
+export function verifyAdminToken(token: string, secret: string): boolean {
+  const decoded = jwt.verify(token, secret);
+  return typeof decoded !== 'string' && decoded.admin === true;
+}
+
 export function verifyToken(token: string, secret: string): TokenPayload {
   const decoded = jwt.verify(token, secret);
   if (typeof decoded === 'string' || typeof decoded.userId !== 'string' || typeof decoded.username !== 'string') {

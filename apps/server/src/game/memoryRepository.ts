@@ -5,6 +5,7 @@ import type {
   Guild,
   InventoryItem,
   Player,
+  ShopConfig,
   User
 } from '@krokommo/shared';
 import { createPlayer } from './engine.js';
@@ -26,6 +27,7 @@ export class InMemoryRepository implements GameRepository {
   private readonly guilds = new Map<string, Guild>();
   private readonly battles = new Map<string, BattleRecord>();
   private readonly chatMessages = new Map<string, ChatMessage>();
+  private shopConfig: ShopConfig | null = null;
 
   async createAccount(input: CreateAccountInput): Promise<{ user: User; player: Player }> {
     const existing = [...this.users.values()].find(
@@ -140,5 +142,13 @@ export class InMemoryRepository implements GameRepository {
       .slice(0, limit)
       .reverse()
       .map(clone);
+  }
+
+  async getShopConfig(): Promise<ShopConfig | null> {
+    return this.shopConfig ? clone(this.shopConfig) : null;
+  }
+
+  async saveShopConfig(config: ShopConfig): Promise<void> {
+    this.shopConfig = clone(config);
   }
 }

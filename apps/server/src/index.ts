@@ -18,6 +18,7 @@ async function main(): Promise<void> {
     await repository.ensureSchema();
   }
   const service = new GameService(repository, config.jwtSecret);
+  await service.initialize();
   const currentDir = dirname(fileURLToPath(import.meta.url));
   const clientDistPath = resolve(currentDir, '../../client/dist');
   const app = createApp(service, config, clientDistPath);

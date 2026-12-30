@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  getShopItem,
   getTavernTemplate,
   type GameState,
   type TranslationKey
@@ -102,7 +101,9 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
           <div className="quest-grid">
             {state.player.tavernQuests.map((quest) => {
               const template = getTavernTemplate(quest.templateId);
-              const rewardItem = quest.itemRewardId ? getShopItem(quest.itemRewardId) : undefined;
+              const rewardItem = quest.itemRewardId
+                ? state.items.find((item) => item.id === quest.itemRewardId)
+                : undefined;
               const questFinishTime = quest.finishesAt ? new Date(quest.finishesAt).getTime() : 0;
               const questFinished = Boolean(quest.startedAt && questFinishTime && questFinishTime <= now);
               const questRemainingMinutes = quest.finishesAt

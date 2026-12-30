@@ -624,3 +624,9 @@ label {
 .quest-rewards {
   color: var(--success);
 }
+
+.admin-json {
+  min-height: 24rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}

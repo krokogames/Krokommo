@@ -5,6 +5,7 @@ import type {
   InventoryItem,
   Locale,
   Player,
+  ShopConfig,
   User
 } from '@krokommo/shared';
 
@@ -40,4 +41,6 @@ export interface GameRepository {
   listBattles(playerId: string, limit: number): Promise<BattleRecord[]>;
   addChatMessage(message: ChatMessage): Promise<void>;
   listChatMessages(limit: number): Promise<ChatMessage[]>;
+  getShopConfig(): Promise<ShopConfig | null>;
+  saveShopConfig(config: ShopConfig): Promise<void>;
 }

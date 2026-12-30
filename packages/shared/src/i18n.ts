@@ -2,6 +2,13 @@ import type { Locale } from './types.js';
 
 const en = {
   appTitle: 'Krokommo: The Shattered Crown',
+  adminPanel: 'Admin panel',
+  saveConfig: 'Save config',
+  addItem: 'Add item',
+  invalidJson: 'Invalid JSON.',
+  configSaved: 'Configuration saved.',
+  shopRotationHours: 'Shop rotation hours',
+  itemsJson: 'Items JSON',
   appTagline: 'Fight for honor. Uncover the broken crown.',
   character: 'Character',
   equippedItems: 'Equipped items',
@@ -128,6 +135,13 @@ export type TranslationKey = keyof typeof en;
 
 const cs: Record<TranslationKey, string> = {
   appTitle: 'Krokommo: Rozbitá koruna',
+  adminPanel: 'Admin panel',
+  saveConfig: 'Uložit konfiguraci',
+  addItem: 'Přidat předmět',
+  invalidJson: 'Neplatný JSON.',
+  configSaved: 'Konfigurace byla uložena.',
+  shopRotationHours: 'Hodiny rotace obchodu',
+  itemsJson: 'JSON předmětů',
   appTagline: 'Bojuj o čest. Odkryj rozbitou korunu.',
   character: 'Postava',
   equippedItems: 'Vybavené předměty',

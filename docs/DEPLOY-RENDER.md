@@ -38,6 +38,10 @@ Pokud chceš nasadit přímo větev PR #1:
   - `CLIENT_URL=https://krokommo.onrender.com`
   - `DATABASE_URL`: connection string z vytvořené PostgreSQL databáze
 
+## Admin panel
+
+Po nasazení otevři `/admin`. V Render dashboardu nastav `ADMIN_PASSWORD`; `ADMIN_JWT_SECRET` se vygeneruje automaticky. Admin panel umožňuje měnit hodiny rotace obchodu a editovat JSON katalogu předmětů.
+
 ## Free tier omezení
 
 Podle [Render free dokumentace](https://render.com/docs/free):

@@ -7,6 +7,7 @@ import type {
   InventoryItem,
   Locale,
   Player,
+  ShopConfig,
   User
 } from '@krokommo/shared';
 import { schemaSql } from '../database/schema.js';
@@ -76,6 +77,12 @@ interface ChatRow {
   username: string;
   text: string;
   created_at: Date;
+}
+
+interface ShopConfigRow {
+  id: number;
+  items: ShopConfig['items'];
+  rotation_hours: number;
 }
 
 interface InventoryRow {
@@ -157,6 +164,10 @@ function toChatMessage(row: ChatRow): ChatMessage {
     text: row.text,
     createdAt: row.created_at.toISOString()
   };
+}
+
+function toShopConfig(row: ShopConfigRow): ShopConfig {
+  return { items: row.items, rotationHours: row.rotation_hours };
 }
 
 function toInventoryItem(row: InventoryRow): InventoryItem {
@@ -360,6 +371,21 @@ export class PostgresRepository implements GameRepository {
       [limit]
     );
     return result.rows.map(toChatMessage);
+  }
+
+  async getShopConfig(): Promise<ShopConfig | null> {
+    const result = await this.pool.query<ShopConfigRow>('SELECT * FROM shop_config WHERE id = 1');
+    const row = result.rows[0];
+    return row ? toShopConfig(row) : null;
+  }
+
+  async saveShopConfig(config: ShopConfig): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO shop_config (id, items, rotation_hours)
+       VALUES (1, $1, $2)
+       ON CONFLICT (id) DO UPDATE SET items = EXCLUDED.items, rotation_hours = EXCLUDED.rotation_hours`,
+      [JSON.stringify(config.items), config.rotationHours]
+    );
   }
 
   private toSafeUser(user: StoredUser): User {

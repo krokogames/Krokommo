@@ -271,9 +271,9 @@ export function getShopItem(itemId: string): ItemDefinition | undefined {
   return shopItems.find((item) => item.id === itemId);
 }
 
-export function getEquippedItems(inventory: InventoryItem[]): ItemDefinition[] {
+export function getEquippedItems(inventory: InventoryItem[], items: ItemDefinition[] = shopItems): ItemDefinition[] {
   return inventory
     .filter((inventoryItem) => inventoryItem.equipped)
-    .map((inventoryItem) => getShopItem(inventoryItem.itemId))
+    .map((inventoryItem) => items.find((item) => item.id === inventoryItem.itemId))
     .filter((item): item is ItemDefinition => Boolean(item));
 }

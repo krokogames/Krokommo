@@ -6,10 +6,12 @@ import type {
   GameState,
   LoginInput,
   RegisterInput,
+  ShopConfig,
   UpgradeInput
 } from '@krokommo/shared';
 
 const tokenKey = 'krokommo.token';
+const adminTokenKey = 'krokommo.adminToken';
 
 export class ApiError extends Error {
   constructor(public readonly code: string) {
@@ -30,13 +32,26 @@ export function clearToken(): void {
   localStorage.removeItem(tokenKey);
 }
 
+export function getAdminToken(): string | null {
+  return localStorage.getItem(adminTokenKey);
+}
+
+export function saveAdminToken(token: string): void {
+  localStorage.setItem(adminTokenKey, token);
+}
+
+export function clearAdminToken(): void {
+  localStorage.removeItem(adminTokenKey);
+}
+
 interface ApiOptions {
   method?: string;
   body?: unknown;
+  admin?: boolean;
 }
 
 async function request<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  const token = getToken();
+  const token = options.admin ? getAdminToken() : getToken();
   const response = await fetch(`/api${path}`, {
     method: options.method ?? 'GET',
     headers: {
@@ -68,4 +83,10 @@ export const api = {
   createGuild: (input: CreateGuildInput) => request<{ state: GameState }>('/game/guilds', { method: 'POST', body: input }),
   advanceStory: () => request<{ state: GameState }>('/game/story/advance', { method: 'POST' }),
   listChat: () => request<{ messages: ChatMessage[] }>('/chat')
+};
+
+export const adminApi = {
+  login: (password: string) => request<{ token: string }>('/admin/login', { method: 'POST', body: { password }, admin: true }),
+  getConfig: () => request<ShopConfig>('/admin/config', { admin: true }),
+  saveConfig: (config: ShopConfig) => request<ShopConfig>('/admin/config', { method: 'PUT', body: config, admin: true })
 };
