@@ -1,15 +1,38 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { ShopConfig } from '@krokommo/shared';
-import { adminApi, clearAdminToken, getAdminToken, saveAdminToken } from '../api.js';
+import type { ShopConfig, TranslationKey } from '@krokommo/shared';
+import { adminApi, api, ApiError, clearToken, getToken, saveToken } from '../api.js';
 import { useI18n } from '../i18n.js';
+
+function parseItems(value: string): ShopConfig['items'] | null {
+  try {
+    const items = JSON.parse(value) as ShopConfig['items'];
+    return Array.isArray(items) ? items : null;
+  } catch {
+    return null;
+  }
+}
+
+function getErrorKey(cause: unknown): TranslationKey {
+  if (cause instanceof ApiError && cause.code === 'notAdmin') {
+    return 'notAdmin';
+  }
+  if (cause instanceof ApiError && cause.code === 'invalidCredentials') {
+    return 'invalidCredentials';
+  }
+  if (cause instanceof ApiError && cause.code === 'invalidInput') {
+    return 'invalidInput';
+  }
+  return 'errorGeneric';
+}
 
 export function AdminPanel() {
   const { t } = useI18n();
-  const [token, setToken] = useState<string | null>(() => getAdminToken());
+  const [token, setToken] = useState<string | null>(() => getToken());
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [config, setConfig] = useState<ShopConfig | null>(null);
   const [itemsText, setItemsText] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -19,12 +42,18 @@ export function AdminPanel() {
     setItemsText(JSON.stringify(result.items, null, 2));
   };
 
+  const handleConfigError = (cause: unknown) => {
+    const key = getErrorKey(cause);
+    if (key === 'invalidCredentials') {
+      clearToken();
+    }
+    setToken(null);
+    setError(key);
+  };
+
   useEffect(() => {
     if (token) {
-      void loadConfig().catch(() => {
-        clearAdminToken();
-        setToken(null);
-      });
+      void loadConfig().catch(handleConfigError);
     }
   }, [token]);
 
@@ -33,12 +62,18 @@ export function AdminPanel() {
     setBusy(true);
     setError(null);
     try {
-      const result = await adminApi.login(password);
-      saveAdminToken(result.token);
+      const result = await api.login({ username, password });
+      saveToken(result.token);
       setToken(result.token);
+    } catch (cause) {
+      setError(getErrorKey(cause));
+      setBusy(false);
+      return;
+    }
+    try {
       await loadConfig();
-    } catch {
-      setError(t('invalidCredentials'));
+    } catch (cause) {
+      handleConfigError(cause);
     } finally {
       setBusy(false);
     }
@@ -52,48 +87,51 @@ export function AdminPanel() {
     setBusy(true);
     setError(null);
     setNotice(null);
+    const items = parseItems(itemsText);
+    if (!items) {
+      setError('invalidJson');
+      setBusy(false);
+      return;
+    }
     try {
       if (!config) {
-        throw new Error('Config missing.');
-      }
-      const items = JSON.parse(itemsText) as ShopConfig['items'];
-      if (!Array.isArray(items)) {
-        throw new Error('Items must be an array.');
+        setError('errorGeneric');
+        return;
       }
       const result = await adminApi.saveConfig({ ...config, items });
       setConfig(result);
       setItemsText(JSON.stringify(result.items, null, 2));
       setNotice(t('configSaved'));
-    } catch {
-      setError(t('invalidJson'));
+    } catch (cause) {
+      setError(getErrorKey(cause));
     } finally {
       setBusy(false);
     }
   };
 
   const addItem = () => {
-    try {
-      const items = JSON.parse(itemsText) as ShopConfig['items'];
-      items.push({
-        id: `new-item-${Date.now()}`,
-        slot: 'armor',
-        rarity: 'common',
-        name: { en: 'New item', cs: 'Nový předmět' },
-        description: { en: 'New item description', cs: 'Popis nového předmětu' },
-        icon: '📦',
-        price: 0,
-        attackBonus: 0,
-        defenseBonus: 0,
-        maxHealthBonus: 0
-      });
-      setItemsText(JSON.stringify(items, null, 2));
-    } catch {
-      setError(t('invalidJson'));
+    const items = parseItems(itemsText);
+    if (!items) {
+      setError('invalidJson');
+      return;
     }
+    items.push({
+      id: `new-item-${Date.now()}`,
+      slot: 'armor',
+      rarity: 'common',
+      name: { en: 'New item', cs: 'Nový předmět' },
+      description: { en: 'New item description', cs: 'Popis nového předmětu' },
+      icon: '📦',
+      price: 0,
+      attackBonus: 0,
+      defenseBonus: 0,
+      maxHealthBonus: 0
+    });
+    setItemsText(JSON.stringify(items, null, 2));
   };
 
   const logout = () => {
-    clearAdminToken();
+    clearToken();
     setToken(null);
     setConfig(null);
   };
@@ -104,8 +142,9 @@ export function AdminPanel() {
         <h1>{t('adminPanel')}</h1>
         {!token ? (
           <form onSubmit={login} className="stack">
+            <label>{t('username')}<input value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
             <label>{t('password')}<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error">{t(error)}</p>}
             <button type="submit" className="primary" disabled={busy}>{t('login')}</button>
           </form>
         ) : (
@@ -129,7 +168,7 @@ export function AdminPanel() {
             </div>
             <label>{t('itemsJson')}<textarea className="admin-json" value={itemsText} onChange={(event) => setItemsText(event.target.value)} rows={24} /></label>
             {notice && <p className="victory">{notice}</p>}
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error">{t(error)}</p>}
             {config && <p className="muted">{config.items.length} items</p>}
           </div>
         )}

@@ -10,6 +10,7 @@ export interface User {
   id: string;
   username: string;
   locale: Locale;
+  isAdmin: boolean;
   createdAt: string;
 }
 
