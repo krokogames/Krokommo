@@ -2,6 +2,7 @@ import type {
   BattleRecord,
   ChatMessage,
   Guild,
+  InventoryItem,
   Locale,
   Player,
   User
@@ -31,6 +32,8 @@ export interface GameRepository {
   getPlayerByUserId(userId: string): Promise<Player | null>;
   getPlayerById(id: string): Promise<Player | null>;
   savePlayers(players: Player[]): Promise<void>;
+  savePlayerAndInventory(player: Player, items: InventoryItem[]): Promise<void>;
+  listInventory(playerId: string): Promise<InventoryItem[]>;
   createGuild(input: CreateGuildData): Promise<Guild>;
   getGuildById(id: string): Promise<Guild | null>;
   addBattle(battle: BattleRecord): Promise<void>;

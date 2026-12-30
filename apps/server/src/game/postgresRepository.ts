@@ -4,6 +4,7 @@ import type {
   BattleRecord,
   ChatMessage,
   Guild,
+  InventoryItem,
   Locale,
   Player,
   User
@@ -74,6 +75,14 @@ interface ChatRow {
   created_at: Date;
 }
 
+interface InventoryRow {
+  id: string;
+  player_id: string;
+  item_id: string;
+  equipped: boolean;
+  acquired_at: Date;
+}
+
 function toSafeUser(row: UserRow): User {
   return {
     id: row.id,
@@ -141,6 +150,16 @@ function toChatMessage(row: ChatRow): ChatMessage {
     username: row.username,
     text: row.text,
     createdAt: row.created_at.toISOString()
+  };
+}
+
+function toInventoryItem(row: InventoryRow): InventoryItem {
+  return {
+    id: row.id,
+    playerId: row.player_id,
+    itemId: row.item_id,
+    equipped: row.equipped,
+    acquiredAt: row.acquired_at.toISOString()
   };
 }
 
@@ -229,35 +248,31 @@ export class PostgresRepository implements GameRepository {
   async savePlayers(players: Player[]): Promise<void> {
     await this.transaction(async (client) => {
       for (const player of players) {
+        await this.updatePlayer(client, player);
+      }
+    });
+  }
+
+  async savePlayerAndInventory(player: Player, items: InventoryItem[]): Promise<void> {
+    await this.transaction(async (client) => {
+      await this.updatePlayer(client, player);
+      for (const item of items) {
         await client.query(
-          `UPDATE players SET
-            level = $2,
-            xp = $3,
-            gold = $4,
-            honor = $5,
-            health = $6,
-            max_health = $7,
-            attack = $8,
-            defense = $9,
-            guild_id = $10,
-            story_chapter_index = $11
-           WHERE id = $1`,
-          [
-            player.id,
-            player.level,
-            player.xp,
-            player.gold,
-            player.honor,
-            player.health,
-            player.maxHealth,
-            player.attack,
-            player.defense,
-            player.guildId,
-            player.storyChapterIndex
-          ]
+          `INSERT INTO inventory_items (id, player_id, item_id, equipped, acquired_at)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (id) DO UPDATE SET equipped = EXCLUDED.equipped`,
+          [item.id, item.playerId, item.itemId, item.equipped, item.acquiredAt]
         );
       }
     });
+  }
+
+  async listInventory(playerId: string): Promise<InventoryItem[]> {
+    const result = await this.pool.query<InventoryRow>(
+      'SELECT * FROM inventory_items WHERE player_id = $1 ORDER BY acquired_at ASC',
+      [playerId]
+    );
+    return result.rows.map(toInventoryItem);
   }
 
   async createGuild(input: CreateGuildData): Promise<Guild> {
@@ -345,6 +360,36 @@ export class PostgresRepository implements GameRepository {
       locale: user.locale,
       createdAt: user.createdAt
     };
+  }
+
+  private async updatePlayer(client: PoolClient, player: Player): Promise<void> {
+    await client.query(
+      `UPDATE players SET
+        level = $2,
+        xp = $3,
+        gold = $4,
+        honor = $5,
+        health = $6,
+        max_health = $7,
+        attack = $8,
+        defense = $9,
+        guild_id = $10,
+        story_chapter_index = $11
+       WHERE id = $1`,
+      [
+        player.id,
+        player.level,
+        player.xp,
+        player.gold,
+        player.honor,
+        player.health,
+        player.maxHealth,
+        player.attack,
+        player.defense,
+        player.guildId,
+        player.storyChapterIndex
+      ]
+    );
   }
 
   private async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {

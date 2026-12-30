@@ -163,6 +163,9 @@ Toto je hlavní herní logika. HTTP routy a WebSocket volají metody této tří
 - `fight(userId, input)`: vytvoří AI nebo PvP souboj, vypočítá odměny a uloží záznam.
 - `upgrade(userId, input)`: ověří zlato a provede vylepšení.
 - `createGuild(userId, input)`: ověří údaje a vytvoří gildu.
+- `buyItem(userId, itemId)`: nakoupí předmět za zlato a přidá ho do inventáře.
+- `equipItem(userId, inventoryItemId)`: vybaví předmět a automaticky sundá předchozí předmět ze stejného slotu.
+- `unequipItem(userId, inventoryItemId)`: sundá předmět a odečte jeho bonusy.
 - `advanceStory(userId)`: zkontroluje podmínky a odemkne další kapitolu.
 - `addChatMessage(userId, text)`: ověří a uloží zprávu.
 - `listChatMessages()`: načte posledních 50 zpráv.
@@ -255,6 +258,12 @@ Hlavní herní obrazovka:
 - Odesílá akce `train`, `fight`, `upgrade`, `createGuild` a `advanceStory`.
 - Při událostech `battle` a `story` znovu načte herní stav.
 - Přepíná jazyk a odhlašuje uživatele.
+
+### `src/components/Shop.tsx`
+
+- Zobrazí grafické karty předmětů s ikonou, vzácností, cenou a bonusy.
+- Nakoupí předmět přes `api.buyItem()`.
+- Zobrazí inventář a přepíná vybavení přes `api.equipItem()` a `api.unequipItem()`.
 
 ### `src/components/Chat.tsx`
 

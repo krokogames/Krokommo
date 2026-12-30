@@ -62,10 +62,35 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+export type ItemSlot = 'weapon' | 'armor' | 'trinket';
+export type ItemRarity = 'common' | 'rare' | 'epic';
+
+export interface ItemDefinition {
+  id: string;
+  slot: ItemSlot;
+  rarity: ItemRarity;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  icon: string;
+  price: number;
+  attackBonus: number;
+  defenseBonus: number;
+  maxHealthBonus: number;
+}
+
+export interface InventoryItem {
+  id: string;
+  playerId: string;
+  itemId: string;
+  equipped: boolean;
+  acquiredAt: string;
+}
+
 export interface GameState {
   player: Player;
   guild: Guild | null;
   recentBattles: BattleRecord[];
+  inventory: InventoryItem[];
 }
 
 export interface AuthResponse {

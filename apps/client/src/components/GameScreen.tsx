@@ -10,6 +10,7 @@ import { io, type Socket } from 'socket.io-client';
 import { api, ApiError, getToken } from '../api.js';
 import { useI18n } from '../i18n.js';
 import { Chat } from './Chat.js';
+import { Shop } from './Shop.js';
 
 interface GameScreenProps {
   state: GameState;
@@ -200,6 +201,8 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
             <p>{t('storyComplete')}</p>
           )}
         </section>
+
+        <Shop state={state} onState={onState} />
 
         <section className="panel">
           <h2>{t('guild')}</h2>
