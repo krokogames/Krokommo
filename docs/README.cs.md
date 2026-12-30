@@ -8,6 +8,8 @@ Tento repozitář obsahuje kompletní hratelný vertikální řez a architekturu
 
 [Podrobný průvodce kódem](CODE-GUIDE.md) vysvětluje strukturu projektu a jednotlivé funkce.
 
+[Návod na nasazení na Render](DEPLOY-RENDER.md) popisuje bezplatné testovací hostování.
+
 ## Funkce
 
 - Registrace a přihlášení s hashováním hesel scrypt a JWT relacemi

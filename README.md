@@ -8,6 +8,8 @@ This repository contains a complete playable vertical slice and an MMO architect
 
 [Code guide in Czech](docs/CODE-GUIDE.md) explains the project structure and individual functions.
 
+[Render deployment guide](docs/DEPLOY-RENDER.md) describes free test hosting.
+
 ## Features
 
 - Registration and login with scrypt password hashing and JWT sessions

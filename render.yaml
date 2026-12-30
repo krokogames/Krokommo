@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: krokommo
+    runtime: node
+    plan: free
+    healthCheckPath: /api/health
+    buildCommand: npm ci && npm run build -w @krokommo/shared && npm run build -w @krokommo/server && npm run build -w @krokommo/client
+    startCommand: node apps/server/dist/index.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        value: https://krokommo.onrender.com
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krokommo-db
+          property: connectionString
+
+databases:
+  - name: krokommo-db
+    plan: free
