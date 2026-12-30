@@ -5,7 +5,11 @@ function pickIndex(length: number, random: () => number): number {
   return Math.min(length - 1, Math.floor(random() * length));
 }
 
-export function generateTavernQuest(random: () => number, items: ItemDefinition[] = shopItems): TavernQuest {
+export function generateTavernQuest(
+  random: () => number,
+  items: ItemDefinition[] = shopItems,
+  durationRange: { min: number; max: number } = { min: 5, max: 30 }
+): TavernQuest {
   const template = tavernTemplates[pickIndex(tavernTemplates.length, random)];
   const rewardXp = template.baseXp + Math.floor(random() * 21);
   const rewardGold = template.baseGold + Math.floor(random() * 11);
@@ -16,7 +20,7 @@ export function generateTavernQuest(random: () => number, items: ItemDefinition[
     id: randomUUID(),
     templateId: template.id,
     difficulty: template.difficulty,
-    durationMinutes: 5 + Math.floor(random() * 26),
+    durationMinutes: durationRange.min + Math.floor(random() * (Math.max(durationRange.min, durationRange.max) - durationRange.min + 1)),
     startedAt: null,
     finishesAt: null,
     rewardXp,
@@ -25,6 +29,11 @@ export function generateTavernQuest(random: () => number, items: ItemDefinition[
   };
 }
 
-export function generateTavernQuests(random: () => number, items: ItemDefinition[] = shopItems, count = 3): TavernQuest[] {
-  return Array.from({ length: count }, () => generateTavernQuest(random, items));
+export function generateTavernQuests(
+  random: () => number,
+  items: ItemDefinition[] = shopItems,
+  count = 3,
+  durationRange: { min: number; max: number } = { min: 5, max: 30 }
+): TavernQuest[] {
+  return Array.from({ length: count }, () => generateTavernQuest(random, items, durationRange));
 }

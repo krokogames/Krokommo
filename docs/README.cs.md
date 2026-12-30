@@ -19,7 +19,7 @@ Tento repozitář obsahuje kompletní hratelný vertikální řez a architekturu
 - Rozšířený katalog se zbraněmi, brněním, helmami, rukavicemi, opasky a botami
 - Grafický obchod s inventářem, bonusy a náhodnou rotací každé 5 hodin
 - Grafická postava zobrazující vybavenou zbraň, brnění a amulet
-- Admin panel na `/admin` pro nastavení rotace obchodu a katalogu předmětů
+- Admin panel na `/admin` pro nastavení rotace obchodu, katalogu, tréninku, hospody, arény a registrace
 - Hodinový tréning s odměnou XP a zlata; aréna a úkoly v hospodě jsou zablokované do vyzvednutí odměny
 - Hospoda s náhodně generovanými úkoly, náhodným trváním 5–30 minut a odměnami předmětů
 - Pětidílný původní příběh s podmínkami odemknutí

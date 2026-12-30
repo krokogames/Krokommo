@@ -1,0 +1,1 @@
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb;

@@ -51,7 +51,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
 
   const handleError = (cause: unknown) => {
     const code = cause instanceof ApiError ? cause.code : 'errorGeneric';
-    setError(code === 'invalidCredentials' || code === 'usernameTaken' || code === 'invalidInput' || code === 'needGold' || code === 'trainingBlocksActions' ? code : 'errorGeneric');
+    setError(code === 'invalidCredentials' || code === 'usernameTaken' || code === 'invalidInput' || code === 'needGold' || code === 'trainingBlocksActions' || code === 'arenaDisabled' || code === 'tavernDisabled' ? code : 'errorGeneric');
     setShowError(true);
     setNotice(null);
   };

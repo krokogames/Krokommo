@@ -265,7 +265,7 @@ Hlavní herní obrazovka:
 ### `src/components/AdminPanel.tsx`
 
 - Přihlašuje admina odděleným tokenem.
-- Umožňuje měnit hodiny rotace obchodu a editovat JSON katalogu předmětů.
+- Umožňuje měnit hodiny rotace obchodu, délku a odměny tréninku, počet a trvání úkolů, zapnutí arény, hospody a registrace a editovat JSON katalogu předmětů.
 - Ukládá konfiguraci přes chráněné admin API.
 
 ### `src/components/TrainingTavern.tsx`

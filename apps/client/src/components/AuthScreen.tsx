@@ -27,7 +27,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
       onAuthenticated(response);
     } catch (cause) {
       const code = cause instanceof ApiError ? cause.code : 'errorGeneric';
-      setError(code === 'invalidCredentials' || code === 'usernameTaken' || code === 'invalidInput' ? code : 'errorGeneric');
+      setError(code === 'invalidCredentials' || code === 'usernameTaken' || code === 'invalidInput' || code === 'registrationDisabled' ? code : 'errorGeneric');
       setShowError(true);
     } finally {
       setBusy(false);

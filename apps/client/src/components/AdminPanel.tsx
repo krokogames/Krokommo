@@ -9,7 +9,6 @@ export function AdminPanel() {
   const [password, setPassword] = useState('');
   const [config, setConfig] = useState<ShopConfig | null>(null);
   const [itemsText, setItemsText] = useState('');
-  const [rotationHours, setRotationHours] = useState(5);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -18,7 +17,6 @@ export function AdminPanel() {
     const result = await adminApi.getConfig();
     setConfig(result);
     setItemsText(JSON.stringify(result.items, null, 2));
-    setRotationHours(result.rotationHours);
   };
 
   useEffect(() => {
@@ -46,16 +44,23 @@ export function AdminPanel() {
     }
   };
 
+  const updateConfig = <K extends keyof ShopConfig>(key: K, value: ShopConfig[K]) => {
+    setConfig((current) => current ? { ...current, [key]: value } : current);
+  };
+
   const save = async () => {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
+      if (!config) {
+        throw new Error('Config missing.');
+      }
       const items = JSON.parse(itemsText) as ShopConfig['items'];
       if (!Array.isArray(items)) {
         throw new Error('Items must be an array.');
       }
-      const result = await adminApi.saveConfig({ items, rotationHours });
+      const result = await adminApi.saveConfig({ ...config, items });
       setConfig(result);
       setItemsText(JSON.stringify(result.items, null, 2));
       setNotice(t('configSaved'));
@@ -106,11 +111,22 @@ export function AdminPanel() {
         ) : (
           <div className="stack">
             <div className="button-row">
-              <button type="button" className="primary" onClick={() => void save()} disabled={busy}>{t('saveConfig')}</button>
+              <button type="button" className="primary" onClick={() => void save()} disabled={busy || !config}>{t('saveConfig')}</button>
               <button type="button" onClick={addItem}>{t('addItem')}</button>
               <button type="button" onClick={logout}>{t('logout')}</button>
             </div>
-            <label>{t('shopRotationHours')}<input type="number" min={1} max={168} value={rotationHours} onChange={(event) => setRotationHours(Number(event.target.value))} /></label>
+            <div className="admin-settings">
+              <label>{t('shopRotationHours')}<input type="number" min={1} max={168} value={config?.rotationHours ?? 5} onChange={(event) => updateConfig('rotationHours', Number(event.target.value))} /></label>
+              <label>{t('trainingDurationMinutes')}<input type="number" min={1} value={config?.trainingDurationMinutes ?? 60} onChange={(event) => updateConfig('trainingDurationMinutes', Number(event.target.value))} /></label>
+              <label>{t('trainingRewardXp')}<input type="number" min={0} value={config?.trainingRewardXp ?? 60} onChange={(event) => updateConfig('trainingRewardXp', Number(event.target.value))} /></label>
+              <label>{t('trainingRewardGold')}<input type="number" min={0} value={config?.trainingRewardGold ?? 25} onChange={(event) => updateConfig('trainingRewardGold', Number(event.target.value))} /></label>
+              <label>{t('tavernQuestCount')}<input type="number" min={1} max={10} value={config?.tavernQuestCount ?? 3} onChange={(event) => updateConfig('tavernQuestCount', Number(event.target.value))} /></label>
+              <label>{t('tavernMinDuration')}<input type="number" min={1} value={config?.tavernMinDurationMinutes ?? 5} onChange={(event) => updateConfig('tavernMinDurationMinutes', Number(event.target.value))} /></label>
+              <label>{t('tavernMaxDuration')}<input type="number" min={1} value={config?.tavernMaxDurationMinutes ?? 30} onChange={(event) => updateConfig('tavernMaxDurationMinutes', Number(event.target.value))} /></label>
+              <label className="checkbox-label"><input type="checkbox" checked={config?.arenaEnabled ?? true} onChange={(event) => updateConfig('arenaEnabled', event.target.checked)} />{t('arenaEnabled')}</label>
+              <label className="checkbox-label"><input type="checkbox" checked={config?.tavernEnabled ?? true} onChange={(event) => updateConfig('tavernEnabled', event.target.checked)} />{t('tavernEnabled')}</label>
+              <label className="checkbox-label"><input type="checkbox" checked={config?.registrationEnabled ?? true} onChange={(event) => updateConfig('registrationEnabled', event.target.checked)} />{t('registrationEnabled')}</label>
+            </div>
             <label>{t('itemsJson')}<textarea className="admin-json" value={itemsText} onChange={(event) => setItemsText(event.target.value)} rows={24} /></label>
             {notice && <p className="victory">{notice}</p>}
             {error && <p className="error">{error}</p>}
