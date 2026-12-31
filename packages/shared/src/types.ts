@@ -60,6 +60,38 @@ export interface TournamentState {
   entry: TournamentEntry | null;
 }
 
+export interface CraftingRecipe {
+  id: string;
+  kind: 'craft' | 'upgrade';
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  resultItemId: string;
+  requiredItemId?: string;
+  goldCost: number;
+}
+
+export type MissionStatus = 'available' | 'active' | 'completed' | 'claimed';
+
+export interface Mission {
+  id: string;
+  templateId: string;
+  status: MissionStatus;
+  startedAt: string | null;
+  finishedAt: string | null;
+  completedAt: string | null;
+  claimedAt: string | null;
+}
+
+export interface MissionTemplate {
+  id: string;
+  title: Record<Locale, string>;
+  description: Record<Locale, string>;
+  durationMinutes: number;
+  rewardXp: number;
+  rewardGold: number;
+  rewardHonor: number;
+}
+
 export interface Player {
   id: string;
   userId: string;
@@ -76,6 +108,7 @@ export interface Player {
   storyChapterIndex: number;
   training: TrainingSession | null;
   tavernQuests: TavernQuest[];
+  missions: Mission[];
   shopRotation: ShopRotation | null;
   createdAt: string;
 }

@@ -645,7 +645,11 @@ label {
 .training-panel .notice,
 .training-panel .error-banner,
 .tournament-panel .notice,
-.tournament-panel .error-banner {
+.tournament-panel .error-banner,
+.crafting-panel .notice,
+.crafting-panel .error-banner,
+.missions-panel .notice,
+.missions-panel .error-banner {
   width: auto;
   margin: 0.5rem 0;
 }

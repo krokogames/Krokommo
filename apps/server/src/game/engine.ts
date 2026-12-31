@@ -25,6 +25,7 @@ export function createPlayer(userId: string, username: string): Player {
     storyChapterIndex: 0,
     training: null,
     tavernQuests: [],
+    missions: [],
     shopRotation: null,
     createdAt: new Date().toISOString()
   };
@@ -50,6 +51,7 @@ export function createOpponent(player: Player, locale: Locale): Player {
     storyChapterIndex: 0,
     training: null,
     tavernQuests: [],
+    missions: [],
     shopRotation: null,
     createdAt: new Date().toISOString()
   };
