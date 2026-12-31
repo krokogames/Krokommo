@@ -49,6 +49,9 @@ interface PlayerRow {
   pvp_wins: number;
   pvp_losses: number;
   daily: Player['daily'];
+  dungeon_runs: Player['dungeonRuns'];
+  pets: Player['pets'];
+  season: Player['season'];
   training: Player['training'];
   tavern_quests: Player['tavernQuests'];
   missions: Player['missions'];
@@ -64,6 +67,7 @@ interface PlayerSummaryRow {
   pvp_wins: number;
   pvp_losses: number;
   honor: number;
+  season: Player['season'];
 }
 
 interface GuildRow {
@@ -74,6 +78,7 @@ interface GuildRow {
   owner_user_id: string;
   wars_won: number;
   wars_lost: number;
+  guild_boss: Guild['guildBoss'];
   created_at: Date;
 }
 
@@ -166,6 +171,9 @@ function toPlayer(row: PlayerRow): Player {
     pvpWins: row.pvp_wins,
     pvpLosses: row.pvp_losses,
     daily: row.daily,
+    dungeonRuns: row.dungeon_runs,
+    pets: row.pets,
+    season: row.season,
     training: row.training,
     tavernQuests: row.tavern_quests,
     missions: row.missions,
@@ -182,7 +190,10 @@ function toPlayerSummary(row: PlayerSummaryRow): PlayerSummary {
     guildId: row.guild_id,
     pvpWins: row.pvp_wins,
     pvpLosses: row.pvp_losses,
-    honor: row.honor
+    honor: row.honor,
+    seasonId: row.season?.id ?? null,
+    seasonWins: row.season?.wins ?? 0,
+    seasonHonor: row.season?.honor ?? 0
   };
 }
 
@@ -195,6 +206,7 @@ function toGuild(row: GuildRow): Guild {
     ownerUserId: row.owner_user_id,
     warsWon: row.wars_won,
     warsLost: row.wars_lost,
+    guildBoss: row.guild_boss,
     createdAt: row.created_at.toISOString()
   };
 }
@@ -304,8 +316,8 @@ export class PostgresRepository implements GameRepository {
       );
       await client.query(
         `INSERT INTO players
-          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, boss_wins, pvp_wins, pvp_losses, daily, training, tavern_quests, missions, shop_rotation, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
+          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, boss_wins, pvp_wins, pvp_losses, daily, dungeon_runs, pets, season, training, tavern_quests, missions, shop_rotation, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)`,
         [
           player.id,
           player.userId,
@@ -324,6 +336,9 @@ export class PostgresRepository implements GameRepository {
           player.pvpWins,
           player.pvpLosses,
           JSON.stringify(player.daily),
+          JSON.stringify(player.dungeonRuns),
+          JSON.stringify(player.pets),
+          JSON.stringify(player.season),
           player.training,
           JSON.stringify(player.tavernQuests),
           JSON.stringify(player.missions),
@@ -364,7 +379,7 @@ export class PostgresRepository implements GameRepository {
 
   async listPlayers(): Promise<PlayerSummary[]> {
     const result = await this.pool.query<PlayerSummaryRow>(
-      'SELECT id, name, level, guild_id, pvp_wins, pvp_losses, honor FROM players ORDER BY name ASC'
+      'SELECT id, name, level, guild_id, pvp_wins, pvp_losses, honor, season FROM players ORDER BY name ASC'
     );
     return result.rows.map(toPlayerSummary);
   }
@@ -409,6 +424,7 @@ export class PostgresRepository implements GameRepository {
         ownerUserId: input.ownerUserId,
         warsWon: 0,
         warsLost: 0,
+        guildBoss: null,
         createdAt: new Date().toISOString()
       };
       await client.query(
@@ -434,8 +450,8 @@ export class PostgresRepository implements GameRepository {
 
   async saveGuild(guild: Guild): Promise<void> {
     await this.pool.query(
-      'UPDATE guilds SET wars_won = $2, wars_lost = $3 WHERE id = $1',
-      [guild.id, guild.warsWon, guild.warsLost]
+      'UPDATE guilds SET wars_won = $2, wars_lost = $3, guild_boss = $4 WHERE id = $1',
+      [guild.id, guild.warsWon, guild.warsLost, JSON.stringify(guild.guildBoss)]
     );
   }
 
@@ -656,7 +672,10 @@ export class PostgresRepository implements GameRepository {
         training = $16,
         tavern_quests = $17,
         missions = $18,
-        shop_rotation = $19
+        shop_rotation = $19,
+        dungeon_runs = $20,
+        pets = $21,
+        season = $22
        WHERE id = $1`,
       [
         player.id,
@@ -677,7 +696,10 @@ export class PostgresRepository implements GameRepository {
         player.training,
         JSON.stringify(player.tavernQuests),
         JSON.stringify(player.missions),
-        player.shopRotation
+        player.shopRotation,
+        JSON.stringify(player.dungeonRuns),
+        JSON.stringify(player.pets),
+        JSON.stringify(player.season)
       ]
     );
   }

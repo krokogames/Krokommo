@@ -22,6 +22,9 @@ export interface PlayerSummary {
   pvpWins: number;
   pvpLosses: number;
   honor: number;
+  seasonId: string | null;
+  seasonWins: number;
+  seasonHonor: number;
 }
 
 export interface TrainingSession {
@@ -144,6 +147,128 @@ export interface BossState {
   wins: number;
 }
 
+export interface DungeonDefinition {
+  id: string;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  requiredLevel: number;
+  durationMinutes: number;
+  bossId: string;
+  rewardGold: number;
+  rewardXp: number;
+  rewardHonor: number;
+  itemRewardId: string | null;
+}
+
+export type DungeonRunStatus = 'available' | 'active' | 'completed' | 'failed' | 'claimed';
+
+export interface DungeonRun {
+  id: string;
+  dungeonId: string;
+  status: DungeonRunStatus;
+  startedAt: string | null;
+  finishedAt: string | null;
+  completedAt: string | null;
+  claimedAt: string | null;
+}
+
+export interface DungeonState {
+  definition: DungeonDefinition;
+  run: DungeonRun;
+}
+
+export interface SeasonPeriod {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface PlayerSeasonState {
+  id: string;
+  wins: number;
+  honor: number;
+  claimedSeasons: string[];
+}
+
+export interface SeasonReward {
+  rank: number;
+  gold: number;
+  xp: number;
+  honor: number;
+}
+
+export interface SeasonLeaderboardEntry extends PlayerSummary {
+  rank: number;
+}
+
+export interface SeasonState {
+  period: SeasonPeriod;
+  entry: PlayerSeasonState | null;
+  rank: number | null;
+  leaderboard: SeasonLeaderboardEntry[];
+  reward: SeasonReward | null;
+  claimed: boolean;
+}
+
+export interface PetDefinition {
+  id: string;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  icon: string;
+  unlockCost: number;
+  upgradeCost: number;
+  maxLevel: number;
+  attackBonus: number;
+  defenseBonus: number;
+  maxHealthBonus: number;
+}
+
+export interface PetBonus {
+  attack: number;
+  defense: number;
+  maxHealth: number;
+}
+
+export interface PetState {
+  owned: string[];
+  equippedId: string | null;
+  levels: Record<string, number>;
+}
+
+export interface PetView {
+  definition: PetDefinition;
+  owned: boolean;
+  equipped: boolean;
+  level: number;
+}
+
+export interface GuildBossDefinition {
+  id: string;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  level: number;
+  maxHp: number;
+  attack: number;
+  defense: number;
+  rewardGold: number;
+  rewardXp: number;
+  rewardHonor: number;
+}
+
+export interface GuildBossState {
+  guildId: string;
+  bossId: string;
+  hp: number;
+  maxHp: number;
+  encounter: number;
+  lastDefeatedAt: string | null;
+}
+
+export interface GuildBossView {
+  definition: GuildBossDefinition;
+  state: GuildBossState | null;
+}
+
 export type DailyTaskType = 'battle' | 'craft' | 'mission';
 
 export interface DailyTaskDefinition {
@@ -191,6 +316,9 @@ export interface Player {
   pvpWins: number;
   pvpLosses: number;
   daily: DailyState | null;
+  dungeonRuns: DungeonRun[];
+  pets: PetState;
+  season: PlayerSeasonState | null;
   training: TrainingSession | null;
   tavernQuests: TavernQuest[];
   missions: Mission[];
@@ -206,6 +334,7 @@ export interface Guild {
   ownerUserId: string;
   warsWon: number;
   warsLost: number;
+  guildBoss: GuildBossState | null;
   createdAt: string;
 }
 
@@ -303,6 +432,10 @@ export interface GameState {
   leaderboard: PlayerSummary[];
   dailyTasks: DailyTaskState[];
   dailyLoginClaimed: boolean;
+  dungeons: DungeonState[];
+  season: SeasonState;
+  guildBosses: GuildBossView[];
+  pets: PetView[];
   inventory: InventoryItem[];
   items: ItemDefinition[];
   shopRotationHours: number;

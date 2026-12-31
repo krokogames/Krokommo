@@ -146,6 +146,42 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     res.json(await service.fightBoss((req as AuthRequest).userId, req.params.bossId));
   }));
 
+  app.post('/api/game/dungeons/:dungeonId/start', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.startDungeon((req as AuthRequest).userId, req.params.dungeonId));
+  }));
+
+  app.post('/api/game/dungeons/:dungeonId/complete', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.completeDungeon((req as AuthRequest).userId, req.params.dungeonId));
+  }));
+
+  app.post('/api/game/dungeons/:dungeonId/claim', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.claimDungeon((req as AuthRequest).userId, req.params.dungeonId));
+  }));
+
+  app.post('/api/game/season/claim', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.claimSeasonReward((req as AuthRequest).userId));
+  }));
+
+  app.post('/api/game/guild-bosses/:bossId/fight', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.fightGuildBoss((req as AuthRequest).userId, req.params.bossId));
+  }));
+
+  app.post('/api/game/pets/:petId/unlock', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.unlockPet((req as AuthRequest).userId, req.params.petId));
+  }));
+
+  app.post('/api/game/pets/:petId/equip', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.equipPet((req as AuthRequest).userId, req.params.petId));
+  }));
+
+  app.post('/api/game/pets/unequip', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.unequipPet((req as AuthRequest).userId));
+  }));
+
+  app.post('/api/game/pets/upgrade', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.upgradePet((req as AuthRequest).userId));
+  }));
+
   app.post('/api/game/daily/tasks/:taskId/claim', requireAuth, asyncRoute(async (req, res) => {
     res.json(await service.claimDailyTask((req as AuthRequest).userId, req.params.taskId));
   }));

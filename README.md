@@ -16,6 +16,10 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Player statistics, training, PvE arena battles and PvP-ready battle records
 - Gold, XP, honor, levels and stat upgrades
 - Guild creation
+- Timed dungeon expeditions with boss fights and item loot
+- Weekly arena seasons with PvP statistics, leaderboards and top-three rewards
+- Shared guild boss encounters with persistent HP and guild rewards
+- Unlockable pets with equippable attack, defense and health bonuses
 - Expanded item catalog with weapons, armor, helmets, gloves, belts and boots
 - Graphical item shop with inventory, equipment bonuses and a random rotation every five hours
 - Character preview showing the equipped weapon, armor and trinket
