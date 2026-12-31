@@ -4,6 +4,8 @@ import {
   isLocale,
   shopItems,
   storyChapters,
+  getCraftingRecipe,
+  getMissionTemplate,
   getTournamentDefinition,
   tournamentDefinitions,
   type BattleRecord,
@@ -13,6 +15,7 @@ import {
   type GameState,
   type InventoryItem,
   type LoginInput,
+  type Mission,
   type Player,
   type RegisterInput,
   type ShopConfig,
@@ -35,6 +38,7 @@ import {
 import { addItemBonuses, removeItemBonuses } from './itemEngine.js';
 import { generateTavernQuest, generateTavernQuests } from './tavernEngine.js';
 import { generateShopRotation } from './shopEngine.js';
+import { generateMissions } from './missionEngine.js';
 import { createTournamentOpponent } from './tournamentEngine.js';
 import type { GameRepository, StoredUser } from './repository.js';
 
@@ -150,6 +154,10 @@ export class GameService {
           max: config.tavernMaxDurationMinutes
         })
       };
+      changed = true;
+    }
+    if (!player.missions?.length) {
+      player = { ...player, missions: generateMissions() };
       changed = true;
     }
     if (!player.shopRotation || new Date(player.shopRotation.finishesAt).getTime() <= this.now().getTime()) {
@@ -299,6 +307,118 @@ export class GameService {
     });
     await this.repository.savePlayerAndInventory(updated, inventory);
     return { state: await this.getState(userId) };
+  }
+
+  async startMission(userId: string, missionId: string): Promise<ActionResult> {
+    const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    const mission = player.missions.find((candidate) => candidate.id === missionId);
+    if (!mission) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (mission.status === 'active') {
+      throw new HttpError(400, 'questAlreadyActive');
+    }
+    if (mission.status === 'completed') {
+      throw new HttpError(400, 'questRewardPending');
+    }
+    if (mission.status === 'claimed') {
+      throw new HttpError(400, 'questAlreadyClaimed');
+    }
+    const template = getMissionTemplate(mission.templateId);
+    if (!template) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const startedAt = this.now();
+    const updatedMission: Mission = {
+      ...mission,
+      status: 'active',
+      startedAt: startedAt.toISOString(),
+      finishedAt: new Date(startedAt.getTime() + template.durationMinutes * 60 * 1000).toISOString()
+    };
+    await this.repository.savePlayers([{
+      ...player,
+      missions: player.missions.map((candidate) => candidate.id === missionId ? updatedMission : candidate)
+    }]);
+    return { state: await this.getState(userId) };
+  }
+
+  async completeMission(userId: string, missionId: string): Promise<ActionResult> {
+    const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    const mission = player.missions.find((candidate) => candidate.id === missionId);
+    if (!mission) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (mission.status === 'available') {
+      throw new HttpError(400, 'questNotStarted');
+    }
+    if (mission.status === 'claimed') {
+      throw new HttpError(400, 'questAlreadyClaimed');
+    }
+    if (mission.status === 'completed') {
+      throw new HttpError(400, 'questRewardPending');
+    }
+    if (!mission.finishedAt || new Date(mission.finishedAt).getTime() > this.now().getTime()) {
+      throw new HttpError(400, 'questNotFinished');
+    }
+    const updatedMission: Mission = {
+      ...mission,
+      status: 'completed',
+      completedAt: this.now().toISOString()
+    };
+    await this.repository.savePlayers([{
+      ...player,
+      missions: player.missions.map((candidate) => candidate.id === missionId ? updatedMission : candidate)
+    }]);
+    return { state: await this.getState(userId) };
+  }
+
+  async claimMission(userId: string, missionId: string): Promise<ActionResult & {
+    rewardXp: number;
+    rewardGold: number;
+    rewardHonor: number;
+  }> {
+    const player = await this.requirePlayer(userId);
+    const mission = player.missions.find((candidate) => candidate.id === missionId);
+    if (!mission) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (mission.status === 'claimed') {
+      throw new HttpError(400, 'questAlreadyClaimed');
+    }
+    if (mission.status !== 'completed') {
+      throw new HttpError(400, 'questRewardPending');
+    }
+    const template = getMissionTemplate(mission.templateId);
+    if (!template) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const updatedPlayer = applyLevelUps({
+      ...player,
+      xp: player.xp + template.rewardXp,
+      gold: player.gold + template.rewardGold,
+      honor: player.honor + template.rewardHonor
+    });
+    const updatedMission: Mission = {
+      ...mission,
+      status: 'claimed',
+      claimedAt: this.now().toISOString()
+    };
+    await this.repository.savePlayers([{
+      ...updatedPlayer,
+      missions: player.missions.map((candidate) => candidate.id === missionId ? updatedMission : candidate)
+    }]);
+    return {
+      state: await this.getState(userId),
+      rewardXp: template.rewardXp,
+      rewardGold: template.rewardGold,
+      rewardHonor: template.rewardHonor
+    };
   }
 
   async fight(userId: string, input: FightInput): Promise<ActionResult & { battle: BattleRecord }> {
@@ -499,6 +619,64 @@ export class GameService {
       rewardXp: definition.rewardXp,
       rewardHonor: definition.rewardHonor
     };
+  }
+
+  async craftItem(userId: string, recipeId: string): Promise<ActionResult> {
+    const recipe = getCraftingRecipe(recipeId);
+    if (!recipe) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const config = await this.getConfig();
+    const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    const resultItem = this.findItem(config, recipe.resultItemId);
+    if (!resultItem) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const inventory = await this.repository.listInventory(player.id);
+    if (inventory.some((item) => item.itemId === resultItem.id)) {
+      throw new HttpError(400, 'alreadyOwned');
+    }
+
+    if (recipe.kind === 'craft') {
+      if (player.gold < recipe.goldCost) {
+        throw new HttpError(400, 'needGold');
+      }
+      const inventoryItem: InventoryItem = {
+        id: randomUUID(),
+        playerId: player.id,
+        itemId: resultItem.id,
+        equipped: false,
+        acquiredAt: this.now().toISOString()
+      };
+      const updated = { ...player, gold: player.gold - recipe.goldCost };
+      await this.repository.savePlayerAndInventory(updated, [...inventory, inventoryItem]);
+      return { state: await this.getState(userId) };
+    }
+
+    const requiredItem = recipe.requiredItemId ? this.findItem(config, recipe.requiredItemId) : null;
+    if (!requiredItem) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const target = inventory.find((item) => item.itemId === requiredItem.id);
+    if (!target) {
+      throw new HttpError(400, 'itemNotOwned');
+    }
+    if (player.gold < recipe.goldCost) {
+      throw new HttpError(400, 'needGold');
+    }
+    let updatedPlayer = { ...player, gold: player.gold - recipe.goldCost };
+    if (target.equipped) {
+      updatedPlayer = removeItemBonuses(updatedPlayer, requiredItem);
+      updatedPlayer = addItemBonuses(updatedPlayer, resultItem);
+    }
+    const updatedInventory = inventory.map((item) => item.id === target.id
+      ? { ...item, itemId: resultItem.id, acquiredAt: this.now().toISOString() }
+      : item);
+    await this.repository.savePlayerAndInventory(updatedPlayer, updatedInventory);
+    return { state: await this.getState(userId) };
   }
 
   async upgrade(userId: string, input: UpgradeInput): Promise<ActionResult & { cost: number }> {

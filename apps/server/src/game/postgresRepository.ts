@@ -45,6 +45,7 @@ interface PlayerRow {
   story_chapter_index: number;
   training: Player['training'];
   tavern_quests: Player['tavernQuests'];
+  missions: Player['missions'];
   shop_rotation: Player['shopRotation'];
   created_at: Date;
 }
@@ -137,6 +138,7 @@ function toPlayer(row: PlayerRow): Player {
     storyChapterIndex: row.story_chapter_index,
     training: row.training,
     tavernQuests: row.tavern_quests,
+    missions: row.missions,
     shopRotation: row.shop_rotation,
     createdAt: row.created_at.toISOString()
   };
@@ -240,8 +242,8 @@ export class PostgresRepository implements GameRepository {
       );
       await client.query(
         `INSERT INTO players
-          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, training, tavern_quests, shop_rotation, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, training, tavern_quests, missions, shop_rotation, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
         [
           player.id,
           player.userId,
@@ -258,6 +260,7 @@ export class PostgresRepository implements GameRepository {
           player.storyChapterIndex,
           player.training,
           JSON.stringify(player.tavernQuests),
+          JSON.stringify(player.missions),
           player.shopRotation,
           player.createdAt
         ]
@@ -308,7 +311,7 @@ export class PostgresRepository implements GameRepository {
         await client.query(
           `INSERT INTO inventory_items (id, player_id, item_id, equipped, acquired_at)
            VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT (id) DO UPDATE SET equipped = EXCLUDED.equipped`,
+           ON CONFLICT (id) DO UPDATE SET item_id = EXCLUDED.item_id, equipped = EXCLUDED.equipped`,
           [item.id, item.playerId, item.itemId, item.equipped, item.acquiredAt]
         );
       }
@@ -494,7 +497,8 @@ export class PostgresRepository implements GameRepository {
         story_chapter_index = $11,
         training = $12,
         tavern_quests = $13,
-        shop_rotation = $14
+        missions = $14,
+        shop_rotation = $15
        WHERE id = $1`,
       [
         player.id,
@@ -510,6 +514,7 @@ export class PostgresRepository implements GameRepository {
         player.storyChapterIndex,
         player.training,
         JSON.stringify(player.tavernQuests),
+        JSON.stringify(player.missions),
         player.shopRotation
       ]
     );
