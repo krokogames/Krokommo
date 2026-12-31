@@ -207,6 +207,28 @@ label {
   min-height: 100vh;
 }
 
+.game-menu {
+  width: min(1400px, calc(100% - 2rem));
+  margin: 0 auto 1rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  background: rgba(36, 29, 24, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+}
+
+.game-menu button {
+  flex: 1 1 8rem;
+}
+
+.game-menu button.active {
+  color: #21180d;
+  background: linear-gradient(180deg, var(--gold-light), var(--gold));
+  border-color: var(--gold-light);
+}
+
 .topbar {
   width: min(1400px, calc(100% - 2rem));
   margin: 0 auto;
@@ -242,6 +264,19 @@ label {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   align-items: start;
+}
+
+.game-grid > [hidden] {
+  display: none;
+}
+
+.game-grid > section:not([hidden]) {
+  grid-column: 1 / -1;
+}
+
+.game-grid > .training-panel:not([hidden]),
+.game-grid > .tavern-panel:not([hidden]) {
+  grid-column: auto;
 }
 
 .player-name {
