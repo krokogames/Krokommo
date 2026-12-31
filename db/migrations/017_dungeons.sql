@@ -1,0 +1,1 @@
+ALTER TABLE players ADD COLUMN IF NOT EXISTS dungeon_runs JSONB NOT NULL DEFAULT '[]'::jsonb;

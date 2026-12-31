@@ -7,6 +7,9 @@ export function setupWebsocket(io: Server, service: GameService, jwtSecret: stri
   service.events.on('battle', ({ userId, battle }) => {
     io.to(`user:${userId}`).emit(gameEvents.battle, { battle });
   });
+  service.events.on('guildBoss', ({ guildId, battle }) => {
+    io.to(`guild:${guildId}`).emit(gameEvents.battle, { battle });
+  });
   service.events.on('story', ({ userId, chapterIndex }) => {
     io.to(`user:${userId}`).emit(gameEvents.story, { chapterIndex });
   });

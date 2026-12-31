@@ -6,6 +6,16 @@ import {
   storyChapters,
   achievementDefinitions,
   bossDefinitions,
+  dungeonDefinitions,
+  getDungeonDefinition,
+  getSeasonPeriod,
+  getSeasonReward,
+  petDefinitions,
+  getPetDefinition,
+  getPetUpgradeCost,
+  createEmptyPetState,
+  guildBossDefinitions,
+  getGuildBossDefinition,
   dailyLoginReward,
   dailyTaskDefinitions,
   getBossDefinition,
@@ -20,14 +30,18 @@ import {
   type DailyTaskType,
   type ChatMessage,
   type CreateGuildInput,
+  type DungeonRun,
   type FightInput,
   type GameState,
+  type Guild,
   type InventoryItem,
   type LoginInput,
   type Mission,
   type Player,
+  type PlayerSeasonState,
   type RegisterInput,
   type ShopConfig,
+  type SeasonState,
   type TournamentDefinition,
   type TournamentEntry,
   type TournamentState,
@@ -46,6 +60,9 @@ import {
 } from './engine.js';
 import { addItemBonuses, removeItemBonuses } from './itemEngine.js';
 import { createBoss } from './bossEngine.js';
+import { createDungeonRun, generateDungeonRuns } from './dungeonEngine.js';
+import { addPetBonuses, removePetBonuses } from './petEngine.js';
+import { createGuildBoss } from './guildBossEngine.js';
 import { generateTavernQuest, generateTavernQuests } from './tavernEngine.js';
 import { generateShopRotation } from './shopEngine.js';
 import { generateMissions } from './missionEngine.js';
@@ -157,6 +174,7 @@ export class GameService {
     let player = await this.requirePlayer(userId);
     let changed = false;
     const today = this.now().toISOString().slice(0, 10);
+    const seasonPeriod = getSeasonPeriod(this.now());
     if (!player.tavernQuests?.length || player.tavernQuests.some((quest) => !quest.durationMinutes)) {
       player = {
         ...player,
@@ -175,6 +193,32 @@ export class GameService {
       player = {
         ...player,
         daily: { date: today, battles: 0, crafts: 0, missions: 0, loginClaimed: false, claimedTasks: [] }
+      };
+      changed = true;
+    }
+    const dungeonRuns = player.dungeonRuns?.length ? [...player.dungeonRuns] : generateDungeonRuns();
+    for (const definition of dungeonDefinitions) {
+      if (!dungeonRuns.some((run) => run.dungeonId === definition.id)) {
+        dungeonRuns.push(createDungeonRun(definition.id));
+      }
+    }
+    if (dungeonRuns.length !== (player.dungeonRuns?.length ?? 0)) {
+      player = { ...player, dungeonRuns };
+      changed = true;
+    }
+    if (!player.pets) {
+      player = { ...player, pets: createEmptyPetState() };
+      changed = true;
+    }
+    if (!player.season || player.season.id !== seasonPeriod.id) {
+      player = {
+        ...player,
+        season: {
+          id: seasonPeriod.id,
+          wins: 0,
+          honor: 0,
+          claimedSeasons: player.season?.claimedSeasons ?? []
+        }
       };
       changed = true;
     }
@@ -217,6 +261,40 @@ export class GameService {
     const leaderboard = [...players]
       .sort((a, b) => b.pvpWins - a.pvpWins || b.honor - a.honor || b.level - a.level)
       .slice(0, 10);
+    const dungeons = dungeonDefinitions.map((definition) => ({
+      definition,
+      run: player.dungeonRuns.find((run) => run.dungeonId === definition.id) ?? createDungeonRun(definition.id)
+    }));
+    const seasonPlayers = players.map((summary) => summary.seasonId === seasonPeriod.id
+      ? summary
+      : { ...summary, seasonId: seasonPeriod.id, seasonWins: 0, seasonHonor: 0 });
+    const sortedSeasonPlayers = [...seasonPlayers].sort((a, b) =>
+      b.seasonWins - a.seasonWins
+      || b.seasonHonor - a.seasonHonor
+      || b.honor - a.honor
+      || b.level - a.level
+      || a.name.localeCompare(b.name)
+    );
+    const seasonRank = sortedSeasonPlayers.findIndex((summary) => summary.id === player.id) + 1 || null;
+    const seasonEntry = player.season?.id === seasonPeriod.id ? player.season : null;
+    const season: SeasonState = {
+      period: seasonPeriod,
+      entry: seasonEntry,
+      rank: seasonRank || null,
+      leaderboard: sortedSeasonPlayers.slice(0, 10).map((summary, index) => ({ ...summary, rank: index + 1 })),
+      reward: seasonEntry && seasonEntry.wins > 0 && seasonRank ? getSeasonReward(seasonRank) ?? null : null,
+      claimed: seasonEntry?.claimedSeasons.includes(seasonPeriod.id) ?? false
+    };
+    const guildBosses = guildBossDefinitions.map((definition) => ({
+      definition,
+      state: guild?.guildBoss?.bossId === definition.id ? guild.guildBoss : null
+    }));
+    const pets = petDefinitions.map((definition) => ({
+      definition,
+      owned: player.pets.owned.includes(definition.id),
+      equipped: player.pets.equippedId === definition.id,
+      level: player.pets.levels[definition.id] ?? 1
+    }));
     const dailyTasks = dailyTaskDefinitions.map((definition) => {
       const progress = definition.type === 'battle'
         ? player.daily?.battles ?? 0
@@ -231,7 +309,7 @@ export class GameService {
       };
     });
     const dailyLoginClaimed = player.daily?.loginClaimed ?? false;
-    return { player, guild, recentBattles, tournaments, achievements, rank, marketListings, guilds, players, bosses, leaderboard, dailyTasks, dailyLoginClaimed, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
+    return { player, guild, recentBattles, tournaments, achievements, rank, marketListings, guilds, players, bosses, leaderboard, dailyTasks, dailyLoginClaimed, dungeons, season, guildBosses, pets, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
   }
 
   async getTournaments(userId: string): Promise<TournamentState[]> {
@@ -554,6 +632,97 @@ export class GameService {
     return { state: await this.getState(userId), battle };
   }
 
+  async fightGuildBoss(userId: string, bossId: string): Promise<ActionResult & { battle: BattleRecord }> {
+    const config = await this.getConfig();
+    if (!config.arenaEnabled) {
+      throw new HttpError(403, 'arenaDisabled');
+    }
+    const definition = getGuildBossDefinition(bossId);
+    if (!definition) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    if (!player.guildId) {
+      throw new HttpError(400, 'noGuild');
+    }
+    const user = await this.repository.findUserById(userId);
+    const guild = await this.repository.getGuildById(player.guildId);
+    if (!user || !guild) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    let bossState = guild.guildBoss;
+    if (bossState && bossState.bossId !== definition.id && bossState.hp < bossState.maxHp) {
+      throw new HttpError(400, 'guildBossAlreadyActive');
+    }
+    if (bossState && bossState.bossId !== definition.id) {
+      bossState = null;
+    }
+    if (!bossState) {
+      bossState = {
+        guildId: guild.id,
+        bossId: definition.id,
+        hp: definition.maxHp,
+        maxHp: definition.maxHp,
+        encounter: 1,
+        lastDefeatedAt: null
+      };
+    }
+    const boss = createGuildBoss(player, definition, user.locale, bossState.hp);
+    const outcome = resolveBattle(player, boss, this.random);
+    const damage = Math.min(bossState.hp, outcome.attackerDamage);
+    const remainingHp = Math.max(0, bossState.hp - damage);
+    const defeated = remainingHp === 0;
+    const rewards = defeated
+      ? { gold: definition.rewardGold, xp: definition.rewardXp, honor: definition.rewardHonor }
+      : { gold: 0, xp: 0, honor: 0 };
+    let updatedPlayer = applyLevelUps({
+      ...player,
+      xp: player.xp + rewards.xp,
+      gold: player.gold + rewards.gold,
+      honor: player.honor + rewards.honor,
+      health: player.maxHealth
+    });
+    if (outcome.winnerId === player.id) {
+      updatedPlayer = this.incrementDaily(updatedPlayer, 'battle');
+    }
+    const updatedGuild: Guild = {
+      ...guild,
+      warsWon: guild.warsWon + (defeated ? 1 : 0),
+      guildBoss: defeated
+        ? {
+            ...bossState,
+            hp: definition.maxHp,
+            maxHp: definition.maxHp,
+            encounter: bossState.encounter + 1,
+            lastDefeatedAt: this.now().toISOString()
+          }
+        : { ...bossState, hp: remainingHp }
+    };
+    await this.repository.savePlayers([updatedPlayer]);
+    await this.repository.saveGuild(updatedGuild);
+    const battle: BattleRecord = {
+      id: randomUUID(),
+      attackerId: player.id,
+      attackerName: player.name,
+      defenderId: boss.id,
+      defenderName: boss.name,
+      winnerId: outcome.winnerId,
+      attackerDamage: outcome.attackerDamage,
+      defenderDamage: outcome.defenderDamage,
+      goldReward: rewards.gold,
+      xpReward: rewards.xp,
+      honorReward: rewards.honor,
+      createdAt: this.now().toISOString()
+    };
+    await this.repository.addBattle(battle);
+    this.events.emit('battle', { userId, battle });
+    this.events.emit('guildBoss', { guildId: guild.id, battle });
+    return { state: await this.getState(userId), battle };
+  }
+
   async fightBoss(userId: string, bossId: string): Promise<ActionResult & { battle: BattleRecord }> {
     const definition = getBossDefinition(bossId);
     if (!definition) {
@@ -609,6 +778,160 @@ export class GameService {
     return { state: await this.getState(userId), battle };
   }
 
+  async startDungeon(userId: string, dungeonId: string): Promise<ActionResult> {
+    const config = await this.getConfig();
+    if (!config.arenaEnabled) {
+      throw new HttpError(403, 'arenaDisabled');
+    }
+    const definition = getDungeonDefinition(dungeonId);
+    if (!definition) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    if (player.level < definition.requiredLevel) {
+      throw new HttpError(400, 'dungeonLevelRequired');
+    }
+    if (player.dungeonRuns.some((run) => run.status === 'active')) {
+      throw new HttpError(400, 'dungeonAlreadyActive');
+    }
+    const run = player.dungeonRuns.find((candidate) => candidate.dungeonId === dungeonId);
+    if (!run) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    if (run.status === 'completed') {
+      throw new HttpError(400, 'dungeonRewardPending');
+    }
+    const startedAt = this.now();
+    const updatedRun: DungeonRun = {
+      ...run,
+      status: 'active',
+      startedAt: startedAt.toISOString(),
+      finishedAt: new Date(startedAt.getTime() + definition.durationMinutes * 60 * 1000).toISOString(),
+      completedAt: null,
+      claimedAt: null
+    };
+    await this.repository.savePlayers([{
+      ...player,
+      dungeonRuns: player.dungeonRuns.map((candidate) => candidate.id === run.id ? updatedRun : candidate)
+    }]);
+    return { state: await this.getState(userId) };
+  }
+
+  async completeDungeon(userId: string, dungeonId: string): Promise<ActionResult & { battle: BattleRecord }> {
+    const config = await this.getConfig();
+    if (!config.arenaEnabled) {
+      throw new HttpError(403, 'arenaDisabled');
+    }
+    const definition = getDungeonDefinition(dungeonId);
+    if (!definition) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    const run = player.dungeonRuns.find((candidate) => candidate.dungeonId === dungeonId);
+    if (!run) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    if (run.status !== 'active') {
+      throw new HttpError(400, run.status === 'completed' ? 'dungeonRewardPending' : 'dungeonNotStarted');
+    }
+    if (!run.finishedAt || new Date(run.finishedAt).getTime() > this.now().getTime()) {
+      throw new HttpError(400, 'dungeonNotFinished');
+    }
+    const user = await this.repository.findUserById(userId);
+    const bossDefinition = getBossDefinition(definition.bossId);
+    if (!user || !bossDefinition) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const boss = createBoss(player, bossDefinition, user.locale);
+    const outcome = resolveBattle(player, boss, this.random);
+    const won = outcome.winnerId === player.id;
+    const updatedRun: DungeonRun = {
+      ...run,
+      status: won ? 'completed' : 'failed',
+      completedAt: this.now().toISOString()
+    };
+    const dungeonRuns = player.dungeonRuns.map((candidate) => candidate.id === run.id ? updatedRun : candidate);
+    const updatedPlayer = won
+      ? this.incrementDaily({ ...player, dungeonRuns }, 'battle')
+      : { ...player, dungeonRuns };
+    await this.repository.savePlayers([updatedPlayer]);
+    const battle: BattleRecord = {
+      id: randomUUID(),
+      attackerId: player.id,
+      attackerName: player.name,
+      defenderId: boss.id,
+      defenderName: boss.name,
+      winnerId: outcome.winnerId,
+      attackerDamage: outcome.attackerDamage,
+      defenderDamage: outcome.defenderDamage,
+      goldReward: won ? definition.rewardGold : 0,
+      xpReward: won ? definition.rewardXp : 0,
+      honorReward: won ? definition.rewardHonor : 0,
+      createdAt: this.now().toISOString()
+    };
+    await this.repository.addBattle(battle);
+    this.events.emit('battle', { userId, battle });
+    return { state: await this.getState(userId), battle };
+  }
+
+  async claimDungeon(userId: string, dungeonId: string): Promise<ActionResult & {
+    rewardGold: number;
+    rewardXp: number;
+    rewardHonor: number;
+  }> {
+    const definition = getDungeonDefinition(dungeonId);
+    if (!definition) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const player = await this.requirePlayer(userId);
+    const run = player.dungeonRuns.find((candidate) => candidate.dungeonId === dungeonId);
+    if (!run) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    if (run.status === 'failed') {
+      throw new HttpError(400, 'dungeonFailed');
+    }
+    if (run.status !== 'completed') {
+      throw new HttpError(400, 'dungeonRewardPending');
+    }
+    const config = await this.getConfig();
+    const inventory = await this.repository.listInventory(player.id);
+    if (definition.itemRewardId) {
+      const item = this.findItem(config, definition.itemRewardId);
+      if (item) {
+        inventory.push({
+          id: randomUUID(),
+          playerId: player.id,
+          itemId: item.id,
+          equipped: false,
+          marketListed: false,
+          acquiredAt: this.now().toISOString()
+        });
+      }
+    }
+    const updatedRun: DungeonRun = { ...run, status: 'claimed', claimedAt: this.now().toISOString() };
+    const updatedPlayer = applyLevelUps({
+      ...player,
+      xp: player.xp + definition.rewardXp,
+      gold: player.gold + definition.rewardGold,
+      honor: player.honor + definition.rewardHonor,
+      dungeonRuns: player.dungeonRuns.map((candidate) => candidate.id === run.id ? updatedRun : candidate)
+    });
+    await this.repository.savePlayerAndInventory(updatedPlayer, inventory);
+    return {
+      state: await this.getState(userId),
+      rewardGold: definition.rewardGold,
+      rewardXp: definition.rewardXp,
+      rewardHonor: definition.rewardHonor
+    };
+  }
+
   async fight(userId: string, input: FightInput): Promise<ActionResult & { battle: BattleRecord }> {
     const config = await this.getConfig();
     if (!config.arenaEnabled) {
@@ -652,6 +975,9 @@ export class GameService {
       health: attacker.maxHealth
     });
     updatedAttacker = attackerWon ? this.incrementDaily(updatedAttacker, 'battle') : updatedAttacker;
+    if (persistentDefender) {
+      updatedAttacker = this.updateSeason(updatedAttacker, attackerWon, rewards.honor);
+    }
     const playersToSave = [updatedAttacker];
 
     if (persistentDefender) {
@@ -666,6 +992,7 @@ export class GameService {
         health: defender.maxHealth
       });
       updatedDefender = !attackerWon ? this.incrementDaily(updatedDefender, 'battle') : updatedDefender;
+      updatedDefender = this.updateSeason(updatedDefender, !attackerWon, defenderRewards.honor);
       playersToSave.push(updatedDefender);
     }
 
@@ -873,6 +1200,39 @@ export class GameService {
     return { state: await this.getState(userId) };
   }
 
+  async claimSeasonReward(userId: string): Promise<ActionResult & {
+    rewardGold: number;
+    rewardXp: number;
+    rewardHonor: number;
+  }> {
+    const state = await this.getState(userId);
+    const { season } = state;
+    if (season.claimed) {
+      throw new HttpError(400, 'seasonRewardAlreadyClaimed');
+    }
+    if (!season.entry || !season.rank || !season.reward) {
+      throw new HttpError(400, 'seasonRewardUnavailable');
+    }
+    const reward = season.reward;
+    const updatedPlayer = applyLevelUps({
+      ...state.player,
+      xp: state.player.xp + reward.xp,
+      gold: state.player.gold + reward.gold,
+      honor: state.player.honor + reward.honor,
+      season: {
+        ...season.entry,
+        claimedSeasons: [...season.entry.claimedSeasons, season.period.id]
+      }
+    });
+    await this.repository.savePlayers([updatedPlayer]);
+    return {
+      state: await this.getState(userId),
+      rewardGold: reward.gold,
+      rewardXp: reward.xp,
+      rewardHonor: reward.honor
+    };
+  }
+
   async claimDailyTask(userId: string, taskId: string): Promise<ActionResult & {
     rewardGold: number;
     rewardXp: number;
@@ -965,6 +1325,97 @@ export class GameService {
       rewardXp: definition.rewardXp,
       rewardHonor: definition.rewardHonor
     };
+  }
+
+  async unlockPet(userId: string, petId: string): Promise<ActionResult> {
+    const definition = getPetDefinition(petId);
+    if (!definition) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const player = await this.requirePlayer(userId);
+    if (player.pets.owned.includes(petId)) {
+      throw new HttpError(400, 'petAlreadyOwned');
+    }
+    if (player.gold < definition.unlockCost) {
+      throw new HttpError(400, 'needGold');
+    }
+    const updatedPlayer = {
+      ...player,
+      gold: player.gold - definition.unlockCost,
+      pets: {
+        ...player.pets,
+        owned: [...player.pets.owned, petId],
+        levels: { ...player.pets.levels, [petId]: 1 }
+      }
+    };
+    await this.repository.savePlayers([updatedPlayer]);
+    return { state: await this.getState(userId) };
+  }
+
+  async equipPet(userId: string, petId: string): Promise<ActionResult> {
+    const definition = getPetDefinition(petId);
+    if (!definition) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const player = await this.requirePlayer(userId);
+    if (!player.pets.owned.includes(petId)) {
+      throw new HttpError(400, 'petNotOwned');
+    }
+    if (player.pets.equippedId === petId) {
+      throw new HttpError(400, 'petAlreadyEquipped');
+    }
+    let updatedPlayer = player;
+    const currentId = player.pets.equippedId;
+    if (currentId) {
+      const currentDefinition = getPetDefinition(currentId);
+      if (currentDefinition) {
+        updatedPlayer = removePetBonuses(
+          updatedPlayer,
+          currentDefinition,
+          player.pets.levels[currentId] ?? 1
+        );
+      }
+    }
+    updatedPlayer = addPetBonuses(updatedPlayer, definition, player.pets.levels[petId] ?? 1);
+    await this.repository.savePlayers([updatedPlayer]);
+    return { state: await this.getState(userId) };
+  }
+
+  async unequipPet(userId: string): Promise<ActionResult> {
+    const player = await this.requirePlayer(userId);
+    const currentId = player.pets.equippedId;
+    const definition = currentId ? getPetDefinition(currentId) : undefined;
+    if (!currentId || !definition) {
+      throw new HttpError(400, 'petNotEquipped');
+    }
+    const updatedPlayer = removePetBonuses(player, definition, player.pets.levels[currentId] ?? 1);
+    await this.repository.savePlayers([updatedPlayer]);
+    return { state: await this.getState(userId) };
+  }
+
+  async upgradePet(userId: string): Promise<ActionResult & { cost: number }> {
+    const player = await this.requirePlayer(userId);
+    const currentId = player.pets.equippedId;
+    const definition = currentId ? getPetDefinition(currentId) : undefined;
+    if (!currentId || !definition) {
+      throw new HttpError(400, 'petNotEquipped');
+    }
+    const level = player.pets.levels[currentId] ?? 1;
+    if (level >= definition.maxLevel) {
+      throw new HttpError(400, 'petMaxLevel');
+    }
+    const cost = getPetUpgradeCost(definition, level);
+    if (player.gold < cost) {
+      throw new HttpError(400, 'needGold');
+    }
+    let updatedPlayer = removePetBonuses(player, definition, level);
+    updatedPlayer = addPetBonuses(
+      { ...updatedPlayer, gold: updatedPlayer.gold - cost },
+      definition,
+      level + 1
+    );
+    await this.repository.savePlayers([updatedPlayer]);
+    return { state: await this.getState(userId), cost };
   }
 
   async craftItem(userId: string, recipeId: string): Promise<ActionResult> {
@@ -1227,6 +1678,24 @@ export class GameService {
       throw new HttpError(400, 'noGuild');
     }
     return this.repository.listGuildChatMessages(player.guildId, 50);
+  }
+
+  private updateSeason(player: Player, won: boolean, honorReward: number): Player {
+    const period = getSeasonPeriod(this.now());
+    const current = player.season?.id === period.id
+      ? player.season
+      : {
+          id: period.id,
+          wins: 0,
+          honor: 0,
+          claimedSeasons: player.season?.claimedSeasons ?? []
+        };
+    const season: PlayerSeasonState = {
+      ...current,
+      wins: current.wins + (won ? 1 : 0),
+      honor: current.honor + (won ? honorReward : 0)
+    };
+    return { ...player, season };
   }
 
   private incrementDaily(player: Player, type: DailyTaskType): Player {

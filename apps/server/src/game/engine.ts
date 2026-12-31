@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { arenaOpponents } from '@krokommo/shared';
+import { arenaOpponents, createEmptyPetState } from '@krokommo/shared';
 import type { Locale, Player, UpgradeStat } from '@krokommo/shared';
 
 export interface BattleOutcome {
@@ -27,6 +27,9 @@ export function createPlayer(userId: string, username: string): Player {
     pvpWins: 0,
     pvpLosses: 0,
     daily: null,
+    dungeonRuns: [],
+    pets: createEmptyPetState(),
+    season: null,
     training: null,
     tavernQuests: [],
     missions: [],
@@ -57,6 +60,9 @@ export function createOpponent(player: Player, locale: Locale): Player {
     pvpWins: 0,
     pvpLosses: 0,
     daily: null,
+    dungeonRuns: [],
+    pets: createEmptyPetState(),
+    season: null,
     training: null,
     tavernQuests: [],
     missions: [],
