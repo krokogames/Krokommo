@@ -6,6 +6,7 @@ import type {
   InventoryItem,
   Player,
   ShopConfig,
+  TournamentEntry,
   User
 } from '@krokommo/shared';
 import { createPlayer } from './engine.js';
@@ -26,6 +27,7 @@ export class InMemoryRepository implements GameRepository {
   private readonly inventory = new Map<string, InventoryItem>();
   private readonly guilds = new Map<string, Guild>();
   private readonly battles = new Map<string, BattleRecord>();
+  private readonly tournamentEntries = new Map<string, TournamentEntry>();
   private readonly chatMessages = new Map<string, ChatMessage>();
   private shopConfig: ShopConfig | null = null;
 
@@ -131,6 +133,27 @@ export class InMemoryRepository implements GameRepository {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, limit)
       .map(clone);
+  }
+
+  async getTournamentEntry(tournamentId: string, playerId: string): Promise<TournamentEntry | null> {
+    const entry = this.tournamentEntries.get(`${tournamentId}:${playerId}`);
+    return entry ? clone(entry) : null;
+  }
+
+  async listTournamentEntries(playerId: string): Promise<TournamentEntry[]> {
+    return [...this.tournamentEntries.values()]
+      .filter((entry) => entry.playerId === playerId)
+      .sort((a, b) => a.registeredAt.localeCompare(b.registeredAt))
+      .map(clone);
+  }
+
+  async saveTournamentEntry(entry: TournamentEntry): Promise<void> {
+    this.tournamentEntries.set(`${entry.tournamentId}:${entry.playerId}`, clone(entry));
+  }
+
+  async saveTournamentClaim(player: Player, entry: TournamentEntry): Promise<void> {
+    this.players.set(player.id, clone(player));
+    this.tournamentEntries.set(`${entry.tournamentId}:${entry.playerId}`, clone(entry));
   }
 
   async addChatMessage(message: ChatMessage): Promise<void> {

@@ -8,6 +8,7 @@ import type {
   Locale,
   Player,
   ShopConfig,
+  TournamentEntry,
   User
 } from '@krokommo/shared';
 import { schemaSql } from '../database/schema.js';
@@ -70,6 +71,16 @@ interface BattleRow {
   xp_reward: number;
   honor_reward: number;
   created_at: Date;
+}
+
+interface TournamentEntryRow {
+  tournament_id: string;
+  player_id: string;
+  current_round: number;
+  status: TournamentEntry['status'];
+  registered_at: Date;
+  completed_at: Date | null;
+  claimed_at: Date | null;
 }
 
 interface ChatRow {
@@ -156,6 +167,18 @@ function toBattle(row: BattleRow): BattleRecord {
     xpReward: row.xp_reward,
     honorReward: row.honor_reward,
     createdAt: row.created_at.toISOString()
+  };
+}
+
+function toTournamentEntry(row: TournamentEntryRow): TournamentEntry {
+  return {
+    tournamentId: row.tournament_id,
+    playerId: row.player_id,
+    currentRound: row.current_round,
+    status: row.status,
+    registeredAt: row.registered_at.toISOString(),
+    completedAt: row.completed_at?.toISOString() ?? null,
+    claimedAt: row.claimed_at?.toISOString() ?? null
   };
 }
 
@@ -359,6 +382,36 @@ export class PostgresRepository implements GameRepository {
     return result.rows.map(toBattle);
   }
 
+  async getTournamentEntry(tournamentId: string, playerId: string): Promise<TournamentEntry | null> {
+    const result = await this.pool.query<TournamentEntryRow>(
+      'SELECT * FROM tournament_entries WHERE tournament_id = $1 AND player_id = $2',
+      [tournamentId, playerId]
+    );
+    const row = result.rows[0];
+    return row ? toTournamentEntry(row) : null;
+  }
+
+  async listTournamentEntries(playerId: string): Promise<TournamentEntry[]> {
+    const result = await this.pool.query<TournamentEntryRow>(
+      'SELECT * FROM tournament_entries WHERE player_id = $1 ORDER BY registered_at ASC',
+      [playerId]
+    );
+    return result.rows.map(toTournamentEntry);
+  }
+
+  async saveTournamentEntry(entry: TournamentEntry): Promise<void> {
+    await this.transaction(async (client) => {
+      await this.upsertTournamentEntry(client, entry);
+    });
+  }
+
+  async saveTournamentClaim(player: Player, entry: TournamentEntry): Promise<void> {
+    await this.transaction(async (client) => {
+      await this.updatePlayer(client, player);
+      await this.upsertTournamentEntry(client, entry);
+    });
+  }
+
   async addChatMessage(message: ChatMessage): Promise<void> {
     await this.pool.query(
       `INSERT INTO chat_messages (id, user_id, username, text, created_at)
@@ -402,6 +455,28 @@ export class PostgresRepository implements GameRepository {
       isAdmin: user.isAdmin,
       createdAt: user.createdAt
     };
+  }
+
+  private async upsertTournamentEntry(client: PoolClient, entry: TournamentEntry): Promise<void> {
+    await client.query(
+      `INSERT INTO tournament_entries
+        (tournament_id, player_id, current_round, status, registered_at, completed_at, claimed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (tournament_id, player_id) DO UPDATE SET
+        current_round = EXCLUDED.current_round,
+        status = EXCLUDED.status,
+        completed_at = EXCLUDED.completed_at,
+        claimed_at = EXCLUDED.claimed_at`,
+      [
+        entry.tournamentId,
+        entry.playerId,
+        entry.currentRound,
+        entry.status,
+        entry.registeredAt,
+        entry.completedAt,
+        entry.claimedAt
+      ]
+    );
   }
 
   private async updatePlayer(client: PoolClient, player: Player): Promise<void> {

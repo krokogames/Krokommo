@@ -6,6 +6,7 @@ import type {
   Locale,
   Player,
   ShopConfig,
+  TournamentEntry,
   User
 } from '@krokommo/shared';
 
@@ -39,6 +40,10 @@ export interface GameRepository {
   getGuildById(id: string): Promise<Guild | null>;
   addBattle(battle: BattleRecord): Promise<void>;
   listBattles(playerId: string, limit: number): Promise<BattleRecord[]>;
+  getTournamentEntry(tournamentId: string, playerId: string): Promise<TournamentEntry | null>;
+  listTournamentEntries(playerId: string): Promise<TournamentEntry[]>;
+  saveTournamentEntry(entry: TournamentEntry): Promise<void>;
+  saveTournamentClaim(player: Player, entry: TournamentEntry): Promise<void>;
   addChatMessage(message: ChatMessage): Promise<void>;
   listChatMessages(limit: number): Promise<ChatMessage[]>;
   getShopConfig(): Promise<ShopConfig | null>;

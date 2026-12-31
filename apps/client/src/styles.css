@@ -643,7 +643,9 @@ label {
 }
 
 .training-panel .notice,
-.training-panel .error-banner {
+.training-panel .error-banner,
+.tournament-panel .notice,
+.tournament-panel .error-banner {
   width: auto;
   margin: 0.5rem 0;
 }

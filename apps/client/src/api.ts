@@ -1,5 +1,6 @@
 import type {
   AuthResponse,
+  BattleRecord,
   ChatMessage,
   CreateGuildInput,
   FightInput,
@@ -61,7 +62,10 @@ export const api = {
   claimTraining: () => request<{ state: GameState; rewardXp: number; rewardGold: number }>('/game/training/claim', { method: 'POST' }),
   startTavernQuest: (questId: string) => request<{ state: GameState }>(`/game/tavern/quests/${questId}/start`, { method: 'POST' }),
   completeTavernQuest: (questId: string) => request<{ state: GameState }>(`/game/tavern/quests/${questId}/complete`, { method: 'POST' }),
-  fight: (input: FightInput = {}) => request<{ state: GameState; battle: import('@krokommo/shared').BattleRecord }>('/game/fight', { method: 'POST', body: input }),
+  fight: (input: FightInput = {}) => request<{ state: GameState; battle: BattleRecord }>('/game/fight', { method: 'POST', body: input }),
+  registerTournament: (tournamentId: string) => request<{ state: GameState }>(`/game/tournaments/${tournamentId}/register`, { method: 'POST' }),
+  fightTournament: (tournamentId: string) => request<{ state: GameState; battle: BattleRecord }>(`/game/tournaments/${tournamentId}/fight`, { method: 'POST' }),
+  claimTournament: (tournamentId: string) => request<{ state: GameState; rewardGold: number; rewardXp: number; rewardHonor: number }>(`/game/tournaments/${tournamentId}/claim`, { method: 'POST' }),
   upgrade: (input: UpgradeInput) => request<{ state: GameState; cost: number }>('/game/upgrades', { method: 'POST', body: input }),
   buyItem: (itemId: string) => request<{ state: GameState }>('/game/shop/buy', { method: 'POST', body: { itemId } }),
   equipItem: (inventoryItemId: string) => request<{ state: GameState }>(`/game/inventory/${inventoryItemId}/equip`, { method: 'POST' }),

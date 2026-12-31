@@ -94,6 +94,22 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     res.json(await service.getState((req as AuthRequest).userId));
   }));
 
+  app.get('/api/game/tournaments', requireAuth, asyncRoute(async (req, res) => {
+    res.json({ tournaments: await service.getTournaments((req as AuthRequest).userId) });
+  }));
+
+  app.post('/api/game/tournaments/:tournamentId/register', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.registerTournament((req as AuthRequest).userId, req.params.tournamentId));
+  }));
+
+  app.post('/api/game/tournaments/:tournamentId/fight', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.fightTournament((req as AuthRequest).userId, req.params.tournamentId));
+  }));
+
+  app.post('/api/game/tournaments/:tournamentId/claim', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.claimTournament((req as AuthRequest).userId, req.params.tournamentId));
+  }));
+
   app.post('/api/game/training/start', requireAuth, asyncRoute(async (req, res) => {
     res.json(await service.startTraining((req as AuthRequest).userId));
   }));
