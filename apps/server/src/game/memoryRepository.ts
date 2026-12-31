@@ -101,7 +101,10 @@ export class InMemoryRepository implements GameRepository {
         id: player.id,
         name: player.name,
         level: player.level,
-        guildId: player.guildId
+        guildId: player.guildId,
+        pvpWins: player.pvpWins,
+        pvpLosses: player.pvpLosses,
+        honor: player.honor
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -232,6 +235,16 @@ export class InMemoryRepository implements GameRepository {
 
   async listChatMessages(limit: number): Promise<ChatMessage[]> {
     return [...this.chatMessages.values()]
+      .filter((message) => !message.guildId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit)
+      .reverse()
+      .map(clone);
+  }
+
+  async listGuildChatMessages(guildId: string, limit: number): Promise<ChatMessage[]> {
+    return [...this.chatMessages.values()]
+      .filter((message) => message.guildId === guildId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, limit)
       .reverse()

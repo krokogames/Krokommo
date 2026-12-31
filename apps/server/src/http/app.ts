@@ -142,6 +142,22 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     res.json(await service.buyMarketItem((req as AuthRequest).userId, req.params.inventoryItemId));
   }));
 
+  app.post('/api/game/bosses/:bossId/fight', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.fightBoss((req as AuthRequest).userId, req.params.bossId));
+  }));
+
+  app.post('/api/game/daily/tasks/:taskId/claim', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.claimDailyTask((req as AuthRequest).userId, req.params.taskId));
+  }));
+
+  app.post('/api/game/daily/login/claim', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.claimDailyLogin((req as AuthRequest).userId));
+  }));
+
+  app.get('/api/game/guild-chat', requireAuth, asyncRoute(async (req, res) => {
+    res.json({ messages: await service.listGuildChatMessages((req as AuthRequest).userId) });
+  }));
+
   app.post('/api/game/training/start', requireAuth, asyncRoute(async (req, res) => {
     res.json(await service.startTraining((req as AuthRequest).userId));
   }));

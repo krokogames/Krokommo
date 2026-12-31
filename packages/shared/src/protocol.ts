@@ -39,5 +39,6 @@ export const gameEvents = {
   battle: 'battle:result',
   story: 'story:unlocked',
   market: 'market:update',
+  guildChat: 'guild:chat',
   chat: 'chat:message'
 } as const;

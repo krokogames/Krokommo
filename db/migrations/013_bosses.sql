@@ -1,0 +1,1 @@
+ALTER TABLE players ADD COLUMN IF NOT EXISTS boss_wins JSONB NOT NULL DEFAULT '{}'::jsonb;
