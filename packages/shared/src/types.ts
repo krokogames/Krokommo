@@ -14,6 +14,13 @@ export interface User {
   createdAt: string;
 }
 
+export interface PlayerSummary {
+  id: string;
+  name: string;
+  level: number;
+  guildId: string | null;
+}
+
 export interface TrainingSession {
   startedAt: string;
   finishesAt: string;
@@ -239,6 +246,7 @@ export interface GameState {
   rank: RankDefinition;
   marketListings: MarketListingView[];
   guilds: Guild[];
+  players: PlayerSummary[];
   inventory: InventoryItem[];
   items: ItemDefinition[];
   shopRotationHours: number;

@@ -655,7 +655,9 @@ label {
 .market-panel .notice,
 .market-panel .error-banner,
 .guild-wars-panel .notice,
-.guild-wars-panel .error-banner {
+.guild-wars-panel .error-banner,
+.pvp-panel .notice,
+.pvp-panel .error-banner {
   width: auto;
   margin: 0.5rem 0;
 }

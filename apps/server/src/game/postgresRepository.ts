@@ -8,6 +8,7 @@ import type {
   Locale,
   MarketListing,
   Player,
+  PlayerSummary,
   ShopConfig,
   TournamentEntry,
   User
@@ -49,6 +50,13 @@ interface PlayerRow {
   missions: Player['missions'];
   shop_rotation: Player['shopRotation'];
   created_at: Date;
+}
+
+interface PlayerSummaryRow {
+  id: string;
+  name: string;
+  level: number;
+  guild_id: string | null;
 }
 
 interface GuildRow {
@@ -151,6 +159,15 @@ function toPlayer(row: PlayerRow): Player {
     missions: row.missions,
     shopRotation: row.shop_rotation,
     createdAt: row.created_at.toISOString()
+  };
+}
+
+function toPlayerSummary(row: PlayerSummaryRow): PlayerSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    level: row.level,
+    guildId: row.guild_id
   };
 }
 
@@ -323,6 +340,13 @@ export class PostgresRepository implements GameRepository {
     const result = await this.pool.query<PlayerRow>('SELECT * FROM players WHERE id = $1', [id]);
     const row = result.rows[0];
     return row ? toPlayer(row) : null;
+  }
+
+  async listPlayers(): Promise<PlayerSummary[]> {
+    const result = await this.pool.query<PlayerSummaryRow>(
+      'SELECT id, name, level, guild_id FROM players ORDER BY name ASC'
+    );
+    return result.rows.map(toPlayerSummary);
   }
 
   async savePlayers(players: Player[]): Promise<void> {
