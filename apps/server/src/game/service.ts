@@ -4,11 +4,14 @@ import {
   isLocale,
   shopItems,
   storyChapters,
+  achievementDefinitions,
+  getRankForPlayer,
   getCraftingRecipe,
   getMissionTemplate,
   getTournamentDefinition,
   tournamentDefinitions,
   type BattleRecord,
+  type AchievementDefinition,
   type ChatMessage,
   type CreateGuildInput,
   type FightInput,
@@ -179,7 +182,19 @@ export class GameService {
     const recentBattles = await this.repository.listBattles(player.id, 8);
     const inventory = await this.repository.listInventory(player.id);
     const tournaments = await this.getTournamentsForPlayer(player);
-    return { player, guild, recentBattles, tournaments, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
+    const claimedAchievements = await this.repository.listAchievementClaims(player.id);
+    const achievements = achievementDefinitions.map((definition) => ({
+      definition,
+      completed: this.isAchievementCompleted(definition, player),
+      claimed: claimedAchievements.includes(definition.id)
+    }));
+    const rank = getRankForPlayer(player);
+    const marketListings = (await this.repository.listMarketListings()).flatMap((listing) => {
+      const item = this.findItem(config, listing.itemId);
+      return item ? [{ ...listing, price: item.price }] : [];
+    });
+    const guilds = await this.repository.listGuilds();
+    return { player, guild, recentBattles, tournaments, achievements, rank, marketListings, guilds, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
   }
 
   async getTournaments(userId: string): Promise<TournamentState[]> {
@@ -289,6 +304,7 @@ export class GameService {
           playerId: player.id,
           itemId: item.id,
           equipped: false,
+          marketListed: false,
           acquiredAt: this.now().toISOString()
         }];
       }
@@ -419,6 +435,80 @@ export class GameService {
       rewardGold: template.rewardGold,
       rewardHonor: template.rewardHonor
     };
+  }
+
+  async guildWar(userId: string, input: FightInput): Promise<ActionResult & { battle: BattleRecord }> {
+    const config = await this.getConfig();
+    if (!config.arenaEnabled) {
+      throw new HttpError(403, 'arenaDisabled');
+    }
+    const attacker = await this.requirePlayer(userId);
+    if (attacker.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    if (!attacker.guildId) {
+      throw new HttpError(400, 'noGuild');
+    }
+    const attackerGuild = await this.repository.getGuildById(attacker.guildId);
+    const targetGuild = input.targetGuildId ? await this.repository.getGuildById(input.targetGuildId) : null;
+    if (!attackerGuild || !targetGuild || targetGuild.id === attackerGuild.id) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const defender = await this.repository.getPlayerByUserId(targetGuild.ownerUserId);
+    if (!defender || defender.id === attacker.id) {
+      throw new HttpError(400, 'invalidInput');
+    }
+
+    const outcome = resolveBattle(attacker, defender, this.random);
+    const attackerWon = outcome.winnerId === attacker.id;
+    const attackerRewards = battleRewards(attacker, defender, attackerWon);
+    const defenderRewards = battleRewards(defender, attacker, !attackerWon);
+    const updatedAttacker = applyLevelUps({
+      ...attacker,
+      xp: attacker.xp + attackerRewards.xp,
+      gold: attacker.gold + attackerRewards.gold,
+      honor: attacker.honor + attackerRewards.honor,
+      health: attacker.maxHealth
+    });
+    const updatedDefender = applyLevelUps({
+      ...defender,
+      xp: defender.xp + defenderRewards.xp,
+      gold: defender.gold + defenderRewards.gold,
+      honor: defender.honor + defenderRewards.honor,
+      health: defender.maxHealth
+    });
+    const updatedAttackerGuild = {
+      ...attackerGuild,
+      warsWon: attackerGuild.warsWon + (attackerWon ? 1 : 0),
+      warsLost: attackerGuild.warsLost + (attackerWon ? 0 : 1)
+    };
+    const updatedTargetGuild = {
+      ...targetGuild,
+      warsWon: targetGuild.warsWon + (attackerWon ? 0 : 1),
+      warsLost: targetGuild.warsLost + (attackerWon ? 1 : 0)
+    };
+    await this.repository.savePlayers([updatedAttacker, updatedDefender]);
+    await this.repository.saveGuild(updatedAttackerGuild);
+    await this.repository.saveGuild(updatedTargetGuild);
+
+    const battle: BattleRecord = {
+      id: randomUUID(),
+      attackerId: attacker.id,
+      attackerName: attacker.name,
+      defenderId: defender.id,
+      defenderName: defender.name,
+      winnerId: outcome.winnerId,
+      attackerDamage: outcome.attackerDamage,
+      defenderDamage: outcome.defenderDamage,
+      goldReward: attackerRewards.gold,
+      xpReward: attackerRewards.xp,
+      honorReward: attackerRewards.honor,
+      createdAt: this.now().toISOString()
+    };
+    await this.repository.addBattle(battle);
+    this.events.emit('battle', { userId: updatedAttacker.userId, battle });
+    this.events.emit('battle', { userId: updatedDefender.userId, battle });
+    return { state: await this.getState(userId), battle };
   }
 
   async fight(userId: string, input: FightInput): Promise<ActionResult & { battle: BattleRecord }> {
@@ -621,6 +711,89 @@ export class GameService {
     };
   }
 
+  async setMarketListing(userId: string, inventoryItemId: string, listed: boolean): Promise<ActionResult> {
+    const config = await this.getConfig();
+    const player = await this.requirePlayer(userId);
+    const inventory = await this.repository.listInventory(player.id);
+    const target = inventory.find((item) => item.id === inventoryItemId);
+    if (!target || (listed && target.equipped) || !this.findItem(config, target.itemId)) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const updatedInventory = inventory.map((item) => item.id === inventoryItemId
+      ? { ...item, marketListed: listed }
+      : item);
+    await this.repository.savePlayerAndInventory(player, updatedInventory);
+    this.events.emit('market', {});
+    return { state: await this.getState(userId) };
+  }
+
+  async buyMarketItem(userId: string, inventoryItemId: string): Promise<ActionResult> {
+    const config = await this.getConfig();
+    const buyer = await this.requirePlayer(userId);
+    const listing = await this.repository.getMarketListing(inventoryItemId);
+    if (!listing || listing.sellerPlayerId === buyer.id) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const seller = await this.repository.getPlayerById(listing.sellerPlayerId);
+    const item = this.findItem(config, listing.itemId);
+    if (!seller || !item) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const sellerInventory = await this.repository.listInventory(seller.id);
+    const target = sellerInventory.find((inventoryItem) => inventoryItem.id === inventoryItemId && inventoryItem.marketListed);
+    if (!target) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (buyer.gold < item.price) {
+      throw new HttpError(400, 'needGold');
+    }
+    const buyerItem: InventoryItem = {
+      id: randomUUID(),
+      playerId: buyer.id,
+      itemId: item.id,
+      equipped: false,
+      marketListed: false,
+      acquiredAt: this.now().toISOString()
+    };
+    const updatedBuyer = { ...buyer, gold: buyer.gold - item.price };
+    const updatedSeller = { ...seller, gold: seller.gold + item.price };
+    await this.repository.completeMarketSale(updatedSeller, updatedBuyer, listing, buyerItem);
+    this.events.emit('market', {});
+    return { state: await this.getState(userId) };
+  }
+
+  async claimAchievement(userId: string, achievementId: string): Promise<ActionResult & {
+    rewardGold: number;
+    rewardXp: number;
+    rewardHonor: number;
+  }> {
+    const definition = achievementDefinitions.find((candidate) => candidate.id === achievementId);
+    if (!definition) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const player = await this.requirePlayer(userId);
+    const claimed = await this.repository.listAchievementClaims(player.id);
+    if (claimed.includes(achievementId)) {
+      throw new HttpError(400, 'achievementAlreadyClaimed');
+    }
+    if (!this.isAchievementCompleted(definition, player)) {
+      throw new HttpError(400, 'achievementNotCompleted');
+    }
+    const updatedPlayer = applyLevelUps({
+      ...player,
+      xp: player.xp + definition.rewardXp,
+      gold: player.gold + definition.rewardGold,
+      honor: player.honor + definition.rewardHonor
+    });
+    await this.repository.saveAchievementClaim(updatedPlayer, achievementId);
+    return {
+      state: await this.getState(userId),
+      rewardGold: definition.rewardGold,
+      rewardXp: definition.rewardXp,
+      rewardHonor: definition.rewardHonor
+    };
+  }
+
   async craftItem(userId: string, recipeId: string): Promise<ActionResult> {
     const recipe = getCraftingRecipe(recipeId);
     if (!recipe) {
@@ -649,6 +822,7 @@ export class GameService {
         playerId: player.id,
         itemId: resultItem.id,
         equipped: false,
+        marketListed: false,
         acquiredAt: this.now().toISOString()
       };
       const updated = { ...player, gold: player.gold - recipe.goldCost };
@@ -663,6 +837,9 @@ export class GameService {
     const target = inventory.find((item) => item.itemId === requiredItem.id);
     if (!target) {
       throw new HttpError(400, 'itemNotOwned');
+    }
+    if (target.marketListed) {
+      throw new HttpError(400, 'itemListed');
     }
     if (player.gold < recipe.goldCost) {
       throw new HttpError(400, 'needGold');
@@ -715,6 +892,7 @@ export class GameService {
       playerId: player.id,
       itemId: item.id,
       equipped: false,
+      marketListed: false,
       acquiredAt: new Date().toISOString()
     };
     const updated = { ...player, gold: player.gold - item.price };
@@ -729,6 +907,9 @@ export class GameService {
     const target = inventory.find((item) => item.id === inventoryItemId);
     if (!target) {
       throw new HttpError(400, 'invalidInput');
+    }
+    if (target.marketListed) {
+      throw new HttpError(400, 'itemListed');
     }
     const item = this.findItem(config, target.itemId);
     if (!item) {
@@ -843,6 +1024,14 @@ export class GameService {
 
   async listChatMessages(): Promise<ChatMessage[]> {
     return this.repository.listChatMessages(50);
+  }
+
+  private isAchievementCompleted(definition: AchievementDefinition, player: Player): boolean {
+    return player.level >= definition.requiredLevel
+      && player.gold >= definition.requiredGold
+      && player.honor >= definition.requiredHonor
+      && player.storyChapterIndex >= definition.requiredStoryChapter
+      && (!definition.requireGuild || Boolean(player.guildId));
   }
 
   private async getTournamentsForPlayer(player: Player): Promise<TournamentState[]> {

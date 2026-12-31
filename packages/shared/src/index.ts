@@ -1,6 +1,7 @@
 export * from './types.js';
 export * from './protocol.js';
 export * from './content.js';
+export * from './achievements.js';
 export * from './crafting.js';
 export * from './missions.js';
 export * from './items.js';

@@ -11,7 +11,10 @@ import { api, ApiError, getToken } from '../api.js';
 import { useI18n } from '../i18n.js';
 import { Chat } from './Chat.js';
 import { CharacterPreview } from './CharacterPreview.js';
+import { AchievementPanel } from './AchievementPanel.js';
 import { CraftingPanel } from './CraftingPanel.js';
+import { GuildWarsPanel } from './GuildWarsPanel.js';
+import { MarketPanel } from './MarketPanel.js';
 import { MissionPanel } from './MissionPanel.js';
 import { Shop } from './Shop.js';
 import { TrainingTavern } from './TrainingTavern.js';
@@ -24,7 +27,7 @@ interface GameScreenProps {
 }
 
 type ConnectionState = 'connecting' | 'online' | 'disconnected';
-type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'shop' | 'guild' | 'battles' | 'chat';
+type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'shop' | 'guild' | 'battles' | 'chat';
 
 const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'character', label: 'character' },
@@ -33,6 +36,9 @@ const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'tournaments', label: 'tournaments' },
   { id: 'crafting', label: 'crafting' },
   { id: 'missions', label: 'missions' },
+  { id: 'achievements', label: 'achievements' },
+  { id: 'market', label: 'market' },
+  { id: 'guildWars', label: 'guildWars' },
   { id: 'shop', label: 'shopInventory' },
   { id: 'guild', label: 'guild' },
   { id: 'battles', label: 'recentBattles' },
@@ -62,6 +68,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
     };
     client.on(gameEvents.battle, refresh);
     client.on(gameEvents.story, refresh);
+    client.on(gameEvents.market, refresh);
     return () => {
       client.close();
     };
@@ -232,6 +239,12 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
           <CraftingPanel state={state} onState={onState} hidden={activeSection !== 'crafting'} />
 
           <MissionPanel state={state} onState={onState} hidden={activeSection !== 'missions'} />
+
+          <AchievementPanel state={state} onState={onState} hidden={activeSection !== 'achievements'} />
+
+          <MarketPanel state={state} onState={onState} hidden={activeSection !== 'market'} />
+
+          <GuildWarsPanel state={state} onState={onState} hidden={activeSection !== 'guildWars'} />
 
           <Shop state={state} onState={onState} hidden={activeSection !== 'shop'} />
 

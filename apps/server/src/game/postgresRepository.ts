@@ -6,6 +6,7 @@ import type {
   Guild,
   InventoryItem,
   Locale,
+  MarketListing,
   Player,
   ShopConfig,
   TournamentEntry,
@@ -56,6 +57,8 @@ interface GuildRow {
   tag: string;
   description: string;
   owner_user_id: string;
+  wars_won: number;
+  wars_lost: number;
   created_at: Date;
 }
 
@@ -84,6 +87,12 @@ interface TournamentEntryRow {
   claimed_at: Date | null;
 }
 
+interface AchievementClaimRow {
+  player_id: string;
+  achievement_id: string;
+  claimed_at: Date;
+}
+
 interface ChatRow {
   id: string;
   user_id: string;
@@ -104,6 +113,7 @@ interface InventoryRow {
   player_id: string;
   item_id: string;
   equipped: boolean;
+  market_listed: boolean;
   acquired_at: Date;
 }
 
@@ -151,6 +161,8 @@ function toGuild(row: GuildRow): Guild {
     tag: row.tag,
     description: row.description,
     ownerUserId: row.owner_user_id,
+    warsWon: row.wars_won,
+    warsLost: row.wars_lost,
     createdAt: row.created_at.toISOString()
   };
 }
@@ -205,7 +217,24 @@ function toInventoryItem(row: InventoryRow): InventoryItem {
     playerId: row.player_id,
     itemId: row.item_id,
     equipped: row.equipped,
+    marketListed: row.market_listed,
     acquiredAt: row.acquired_at.toISOString()
+  };
+}
+
+interface MarketListingRow {
+  inventory_item_id: string;
+  seller_player_id: string;
+  seller_name: string;
+  item_id: string;
+}
+
+function toMarketListing(row: MarketListingRow): MarketListing {
+  return {
+    inventoryItemId: row.inventory_item_id,
+    sellerPlayerId: row.seller_player_id,
+    sellerName: row.seller_name,
+    itemId: row.item_id
   };
 }
 
@@ -309,10 +338,10 @@ export class PostgresRepository implements GameRepository {
       await this.updatePlayer(client, player);
       for (const item of items) {
         await client.query(
-          `INSERT INTO inventory_items (id, player_id, item_id, equipped, acquired_at)
-           VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT (id) DO UPDATE SET item_id = EXCLUDED.item_id, equipped = EXCLUDED.equipped`,
-          [item.id, item.playerId, item.itemId, item.equipped, item.acquiredAt]
+          `INSERT INTO inventory_items (id, player_id, item_id, equipped, market_listed, acquired_at)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (id) DO UPDATE SET item_id = EXCLUDED.item_id, equipped = EXCLUDED.equipped, market_listed = EXCLUDED.market_listed`,
+          [item.id, item.playerId, item.itemId, item.equipped, item.marketListed, item.acquiredAt]
         );
       }
     });
@@ -334,12 +363,14 @@ export class PostgresRepository implements GameRepository {
         tag: input.tag.toUpperCase(),
         description: input.description,
         ownerUserId: input.ownerUserId,
+        warsWon: 0,
+        warsLost: 0,
         createdAt: new Date().toISOString()
       };
       await client.query(
-        `INSERT INTO guilds (id, name, tag, description, owner_user_id, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [guild.id, guild.name, guild.tag, guild.description, guild.ownerUserId, guild.createdAt]
+        `INSERT INTO guilds (id, name, tag, description, owner_user_id, wars_won, wars_lost, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [guild.id, guild.name, guild.tag, guild.description, guild.ownerUserId, guild.warsWon, guild.warsLost, guild.createdAt]
       );
       await client.query('UPDATE players SET guild_id = $2 WHERE user_id = $1', [input.ownerUserId, guild.id]);
       return guild;
@@ -350,6 +381,18 @@ export class PostgresRepository implements GameRepository {
     const result = await this.pool.query<GuildRow>('SELECT * FROM guilds WHERE id = $1', [id]);
     const row = result.rows[0];
     return row ? toGuild(row) : null;
+  }
+
+  async listGuilds(): Promise<Guild[]> {
+    const result = await this.pool.query<GuildRow>('SELECT * FROM guilds ORDER BY created_at ASC');
+    return result.rows.map(toGuild);
+  }
+
+  async saveGuild(guild: Guild): Promise<void> {
+    await this.pool.query(
+      'UPDATE guilds SET wars_won = $2, wars_lost = $3 WHERE id = $1',
+      [guild.id, guild.warsWon, guild.warsLost]
+    );
   }
 
   async addBattle(battle: BattleRecord): Promise<void> {
@@ -412,6 +455,62 @@ export class PostgresRepository implements GameRepository {
     await this.transaction(async (client) => {
       await this.updatePlayer(client, player);
       await this.upsertTournamentEntry(client, entry);
+    });
+  }
+
+  async listAchievementClaims(playerId: string): Promise<string[]> {
+    const result = await this.pool.query<AchievementClaimRow>(
+      'SELECT * FROM achievement_claims WHERE player_id = $1 ORDER BY claimed_at ASC',
+      [playerId]
+    );
+    return result.rows.map((row) => row.achievement_id);
+  }
+
+  async saveAchievementClaim(player: Player, achievementId: string): Promise<void> {
+    await this.transaction(async (client) => {
+      await this.updatePlayer(client, player);
+      await client.query(
+        `INSERT INTO achievement_claims (player_id, achievement_id, claimed_at)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (player_id, achievement_id) DO NOTHING`,
+        [player.id, achievementId, new Date().toISOString()]
+      );
+    });
+  }
+
+  async getMarketListing(inventoryItemId: string): Promise<MarketListing | null> {
+    const result = await this.pool.query<MarketListingRow>(
+      `SELECT i.id AS inventory_item_id, p.id AS seller_player_id, p.name AS seller_name, i.item_id
+       FROM inventory_items i
+       JOIN players p ON p.id = i.player_id
+       WHERE i.market_listed = TRUE AND i.id = $1`,
+      [inventoryItemId]
+    );
+    const row = result.rows[0];
+    return row ? toMarketListing(row) : null;
+  }
+
+  async listMarketListings(): Promise<MarketListing[]> {
+    const result = await this.pool.query<MarketListingRow>(
+      `SELECT i.id AS inventory_item_id, p.id AS seller_player_id, p.name AS seller_name, i.item_id
+       FROM inventory_items i
+       JOIN players p ON p.id = i.player_id
+       WHERE i.market_listed = TRUE
+       ORDER BY i.acquired_at DESC`
+    );
+    return result.rows.map(toMarketListing);
+  }
+
+  async completeMarketSale(seller: Player, buyer: Player, listing: MarketListing, buyerItem: InventoryItem): Promise<void> {
+    await this.transaction(async (client) => {
+      await this.updatePlayer(client, seller);
+      await this.updatePlayer(client, buyer);
+      await client.query('DELETE FROM inventory_items WHERE id = $1 AND player_id = $2', [listing.inventoryItemId, seller.id]);
+      await client.query(
+        `INSERT INTO inventory_items (id, player_id, item_id, equipped, market_listed, acquired_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [buyerItem.id, buyerItem.playerId, buyerItem.itemId, buyerItem.equipped, buyerItem.marketListed, buyerItem.acquiredAt]
+      );
     });
   }
 

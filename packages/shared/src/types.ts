@@ -92,6 +92,33 @@ export interface MissionTemplate {
   rewardHonor: number;
 }
 
+export interface AchievementDefinition {
+  id: string;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  requiredLevel: number;
+  requiredGold: number;
+  requiredHonor: number;
+  requiredStoryChapter: number;
+  requireGuild: boolean;
+  rewardGold: number;
+  rewardXp: number;
+  rewardHonor: number;
+}
+
+export interface AchievementState {
+  definition: AchievementDefinition;
+  completed: boolean;
+  claimed: boolean;
+}
+
+export interface RankDefinition {
+  id: string;
+  name: Record<Locale, string>;
+  minLevel: number;
+  minHonor: number;
+}
+
 export interface Player {
   id: string;
   userId: string;
@@ -119,6 +146,8 @@ export interface Guild {
   tag: string;
   description: string;
   ownerUserId: string;
+  warsWon: number;
+  warsLost: number;
   createdAt: string;
 }
 
@@ -167,11 +196,23 @@ export interface ItemDefinition {
   maxHealthBonus: number;
 }
 
+export interface MarketListing {
+  inventoryItemId: string;
+  sellerPlayerId: string;
+  sellerName: string;
+  itemId: string;
+}
+
+export interface MarketListingView extends MarketListing {
+  price: number;
+}
+
 export interface InventoryItem {
   id: string;
   playerId: string;
   itemId: string;
   equipped: boolean;
+  marketListed: boolean;
   acquiredAt: string;
 }
 
@@ -194,6 +235,10 @@ export interface GameState {
   guild: Guild | null;
   recentBattles: BattleRecord[];
   tournaments: TournamentState[];
+  achievements: AchievementState[];
+  rank: RankDefinition;
+  marketListings: MarketListingView[];
+  guilds: Guild[];
   inventory: InventoryItem[];
   items: ItemDefinition[];
   shopRotationHours: number;

@@ -4,6 +4,7 @@ import type {
   Guild,
   InventoryItem,
   Locale,
+  MarketListing,
   Player,
   ShopConfig,
   TournamentEntry,
@@ -38,12 +39,19 @@ export interface GameRepository {
   listInventory(playerId: string): Promise<InventoryItem[]>;
   createGuild(input: CreateGuildData): Promise<Guild>;
   getGuildById(id: string): Promise<Guild | null>;
+  listGuilds(): Promise<Guild[]>;
+  saveGuild(guild: Guild): Promise<void>;
   addBattle(battle: BattleRecord): Promise<void>;
   listBattles(playerId: string, limit: number): Promise<BattleRecord[]>;
   getTournamentEntry(tournamentId: string, playerId: string): Promise<TournamentEntry | null>;
   listTournamentEntries(playerId: string): Promise<TournamentEntry[]>;
   saveTournamentEntry(entry: TournamentEntry): Promise<void>;
   saveTournamentClaim(player: Player, entry: TournamentEntry): Promise<void>;
+  listAchievementClaims(playerId: string): Promise<string[]>;
+  saveAchievementClaim(player: Player, achievementId: string): Promise<void>;
+  getMarketListing(inventoryItemId: string): Promise<MarketListing | null>;
+  listMarketListings(): Promise<MarketListing[]>;
+  completeMarketSale(seller: Player, buyer: Player, listing: MarketListing, buyerItem: InventoryItem): Promise<void>;
   addChatMessage(message: ChatMessage): Promise<void>;
   listChatMessages(limit: number): Promise<ChatMessage[]>;
   getShopConfig(): Promise<ShopConfig | null>;
