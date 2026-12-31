@@ -207,20 +207,41 @@ label {
   min-height: 100vh;
 }
 
-.game-menu {
+.game-layout {
   width: min(1400px, calc(100% - 2rem));
-  margin: 0 auto 1rem;
+  margin: 0 auto;
+  padding-bottom: 2rem;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.game-menu {
+  width: auto;
+  max-height: calc(100vh - 2rem);
+  margin: 0;
   padding: 0.75rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  background: rgba(36, 29, 24, 0.9);
-  border: 1px solid var(--border);
-  border-radius: 0.8rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem;
+  overflow-y: auto;
+  position: sticky;
+  top: 1rem;
+  background: linear-gradient(180deg, #4b1718, #2b1012);
+  border: 2px solid #8b5a2b;
+  border-radius: 0.45rem;
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.25);
 }
 
 .game-menu button {
-  flex: 1 1 8rem;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  color: var(--gold-light);
+  text-align: center;
+  background: linear-gradient(180deg, #6b2524, #3b1517);
+  border: 1px solid #8b5a2b;
+  border-radius: 0.25rem;
 }
 
 .game-menu button.active {
@@ -257,9 +278,10 @@ label {
 }
 
 .game-grid {
-  width: min(1400px, calc(100% - 2rem));
-  margin: 0 auto;
-  padding-bottom: 2rem;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding-bottom: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
@@ -382,8 +404,15 @@ label {
 
 @media (max-width: 900px) {
   .auth-screen,
+  .game-layout,
   .game-grid {
     grid-template-columns: 1fr;
+  }
+
+  .game-menu {
+    position: static;
+    max-height: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .topbar {

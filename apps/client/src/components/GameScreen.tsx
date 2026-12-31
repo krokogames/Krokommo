@@ -155,115 +155,117 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
         </div>
       </header>
 
-      <nav className="game-menu" aria-label={t('gameMenu')}>
-        {gameSections.map((section) => (
-          <button
-            key={section.id}
-            type="button"
-            className={activeSection === section.id ? 'active' : undefined}
-            aria-pressed={activeSection === section.id}
-            onClick={() => setActiveSection(section.id)}
-          >
-            {t(section.label)}
-          </button>
-        ))}
-      </nav>
-
       {notice && <div className="notice">{notice}</div>}
       {showError && <div className="error-banner">{t(error)}</div>}
 
-      <main className="game-grid">
-        <section className="panel" hidden={activeSection !== 'character'}>
-          <h2>{t('playerStats')}</h2>
-          <p className="player-name">{player.name}</p>
-          <CharacterPreview inventory={state.inventory} items={state.items} />
-          <dl className="stats-grid">
-            <div><dt>{t('level')}</dt><dd>{player.level}</dd></div>
-            <div><dt>{t('xp')}</dt><dd>{player.xp}</dd></div>
-            <div><dt>{t('gold')}</dt><dd>{player.gold}</dd></div>
-            <div><dt>{t('honor')}</dt><dd>{player.honor}</dd></div>
-            <div><dt>{t('health')}</dt><dd>{player.health}/{player.maxHealth}</dd></div>
-            <div><dt>{t('attack')}</dt><dd>{player.attack}</dd></div>
-            <div><dt>{t('defense')}</dt><dd>{player.defense}</dd></div>
-          </dl>
-          <div className="button-row">
-            <button type="button" className="primary" onClick={() => void fight()} disabled={busy || trainingActive}>{t('fight')}</button>
-          </div>
-          {trainingActive && <p className="muted">{t('trainingBlocksActions')}</p>}
-          <div className="button-row upgrades">
-            <button type="button" onClick={() => void upgrade('attack')} disabled={busy}>{t('upgradeAttack')}</button>
-            <button type="button" onClick={() => void upgrade('defense')} disabled={busy}>{t('upgradeDefense')}</button>
-            <button type="button" onClick={() => void upgrade('maxHealth')} disabled={busy}>{t('upgradeMaxHealth')}</button>
-          </div>
-        </section>
+      <div className="game-layout">
+        <nav className="game-menu" aria-label={t('gameMenu')}>
+          {gameSections.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              className={activeSection === section.id ? 'active' : undefined}
+              aria-pressed={activeSection === section.id}
+              onClick={() => setActiveSection(section.id)}
+            >
+              {t(section.label)}
+            </button>
+          ))}
+        </nav>
 
-        <section className="panel story-panel" hidden={activeSection !== 'story'}>
-          <h2>{t('story')}</h2>
-          {chapter ? (
-            <article>
-              <p className="eyebrow">{t('chapter', { number: chapter.order })}</p>
-              <h3>{chapter.title}</h3>
-              <p className="muted">{chapter.summary}</p>
-              <p>{chapter.body}</p>
-              <p><strong>{t('objective')}:</strong> {chapter.objective}</p>
-              <p className="requirements">
-                {t('requiredXp')}: {player.xp}/{chapter.requiredXp} · {t('requiredHonor')}: {player.honor}/{chapter.requiredHonor}
-              </p>
-              <button type="button" className="primary" onClick={() => void advanceStory()} disabled={busy || !canAdvance}>
-                {t('advanceStory')}
-              </button>
-            </article>
-          ) : (
-            <p>{t('storyComplete')}</p>
-          )}
-        </section>
-
-        <TrainingTavern state={state} onState={onState} hidden={activeSection !== 'training'} />
-
-        <Shop state={state} onState={onState} hidden={activeSection !== 'shop'} />
-
-        <section className="panel" hidden={activeSection !== 'guild'}>
-          <h2>{t('guild')}</h2>
-          {state.guild ? (
-            <div>
-              <h3>[{state.guild.tag}] {state.guild.name}</h3>
-              <p>{state.guild.description}</p>
+        <main className="game-grid">
+          <section className="panel" hidden={activeSection !== 'character'}>
+            <h2>{t('playerStats')}</h2>
+            <p className="player-name">{player.name}</p>
+            <CharacterPreview inventory={state.inventory} items={state.items} />
+            <dl className="stats-grid">
+              <div><dt>{t('level')}</dt><dd>{player.level}</dd></div>
+              <div><dt>{t('xp')}</dt><dd>{player.xp}</dd></div>
+              <div><dt>{t('gold')}</dt><dd>{player.gold}</dd></div>
+              <div><dt>{t('honor')}</dt><dd>{player.honor}</dd></div>
+              <div><dt>{t('health')}</dt><dd>{player.health}/{player.maxHealth}</dd></div>
+              <div><dt>{t('attack')}</dt><dd>{player.attack}</dd></div>
+              <div><dt>{t('defense')}</dt><dd>{player.defense}</dd></div>
+            </dl>
+            <div className="button-row">
+              <button type="button" className="primary" onClick={() => void fight()} disabled={busy || trainingActive}>{t('fight')}</button>
             </div>
-          ) : (
-            <div>
-              <p className="muted">{t('noGuild')}</p>
-              <form onSubmit={createGuild} className="stack">
-                <label>{t('guildName')}<input value={guildName} onChange={(event) => setGuildName(event.target.value)} required /></label>
-                <label>{t('guildTag')}<input value={guildTag} onChange={(event) => setGuildTag(event.target.value)} maxLength={5} required /></label>
-                <label>{t('guildDescription')}<textarea value={guildDescription} onChange={(event) => setGuildDescription(event.target.value)} maxLength={280} /></label>
-                <button type="submit" className="primary" disabled={busy}>{t('createGuild')}</button>
-              </form>
+            {trainingActive && <p className="muted">{t('trainingBlocksActions')}</p>}
+            <div className="button-row upgrades">
+              <button type="button" onClick={() => void upgrade('attack')} disabled={busy}>{t('upgradeAttack')}</button>
+              <button type="button" onClick={() => void upgrade('defense')} disabled={busy}>{t('upgradeDefense')}</button>
+              <button type="button" onClick={() => void upgrade('maxHealth')} disabled={busy}>{t('upgradeMaxHealth')}</button>
             </div>
-          )}
-        </section>
+          </section>
 
-        <section className="panel" hidden={activeSection !== 'battles'}>
-          <h2>{t('recentBattles')}</h2>
-          {state.recentBattles.length === 0 ? (
-            <p className="muted">{t('noBattles')}</p>
-          ) : (
-            <ul className="battle-list">
-              {state.recentBattles.map((battle) => {
-                const won = battle.winnerId === player.id;
-                return (
-                  <li key={battle.id}>
-                    <strong className={won ? 'victory' : 'defeat'}>{t(won ? 'victory' : 'defeat')}</strong>
-                    <span>{battle.attackerName} vs {battle.defenderName}</span>
-                    <small>+{battle.goldReward} {t('gold')} · +{battle.xpReward} XP · +{battle.honorReward} {t('honor')}</small>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+          <section className="panel story-panel" hidden={activeSection !== 'story'}>
+            <h2>{t('story')}</h2>
+            {chapter ? (
+              <article>
+                <p className="eyebrow">{t('chapter', { number: chapter.order })}</p>
+                <h3>{chapter.title}</h3>
+                <p className="muted">{chapter.summary}</p>
+                <p>{chapter.body}</p>
+                <p><strong>{t('objective')}:</strong> {chapter.objective}</p>
+                <p className="requirements">
+                  {t('requiredXp')}: {player.xp}/{chapter.requiredXp} · {t('requiredHonor')}: {player.honor}/{chapter.requiredHonor}
+                </p>
+                <button type="button" className="primary" onClick={() => void advanceStory()} disabled={busy || !canAdvance}>
+                  {t('advanceStory')}
+                </button>
+              </article>
+            ) : (
+              <p>{t('storyComplete')}</p>
+            )}
+          </section>
 
-        <Chat socket={socket} hidden={activeSection !== 'chat'} />
-      </main>
+          <TrainingTavern state={state} onState={onState} hidden={activeSection !== 'training'} />
+
+          <Shop state={state} onState={onState} hidden={activeSection !== 'shop'} />
+
+          <section className="panel" hidden={activeSection !== 'guild'}>
+            <h2>{t('guild')}</h2>
+            {state.guild ? (
+              <div>
+                <h3>[{state.guild.tag}] {state.guild.name}</h3>
+                <p>{state.guild.description}</p>
+              </div>
+            ) : (
+              <div>
+                <p className="muted">{t('noGuild')}</p>
+                <form onSubmit={createGuild} className="stack">
+                  <label>{t('guildName')}<input value={guildName} onChange={(event) => setGuildName(event.target.value)} required /></label>
+                  <label>{t('guildTag')}<input value={guildTag} onChange={(event) => setGuildTag(event.target.value)} maxLength={5} required /></label>
+                  <label>{t('guildDescription')}<textarea value={guildDescription} onChange={(event) => setGuildDescription(event.target.value)} maxLength={280} /></label>
+                  <button type="submit" className="primary" disabled={busy}>{t('createGuild')}</button>
+                </form>
+              </div>
+            )}
+          </section>
+
+          <section className="panel" hidden={activeSection !== 'battles'}>
+            <h2>{t('recentBattles')}</h2>
+            {state.recentBattles.length === 0 ? (
+              <p className="muted">{t('noBattles')}</p>
+            ) : (
+              <ul className="battle-list">
+                {state.recentBattles.map((battle) => {
+                  const won = battle.winnerId === player.id;
+                  return (
+                    <li key={battle.id}>
+                      <strong className={won ? 'victory' : 'defeat'}>{t(won ? 'victory' : 'defeat')}</strong>
+                      <span>{battle.attackerName} vs {battle.defenderName}</span>
+                      <small>+{battle.goldReward} {t('gold')} · +{battle.xpReward} XP · +{battle.honorReward} {t('honor')}</small>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <Chat socket={socket} hidden={activeSection !== 'chat'} />
+        </main>
+      </div>
     </div>
   );
 }
