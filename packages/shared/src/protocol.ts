@@ -13,6 +13,7 @@ export interface LoginInput {
 
 export interface FightInput {
   targetPlayerId?: string;
+  targetGuildId?: string;
 }
 
 export interface UpgradeInput {
@@ -37,5 +38,6 @@ export const gameEvents = {
   state: 'game:state',
   battle: 'battle:result',
   story: 'story:unlocked',
+  market: 'market:update',
   chat: 'chat:message'
 } as const;

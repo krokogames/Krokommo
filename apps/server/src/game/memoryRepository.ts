@@ -4,6 +4,7 @@ import type {
   ChatMessage,
   Guild,
   InventoryItem,
+  MarketListing,
   Player,
   ShopConfig,
   TournamentEntry,
@@ -21,6 +22,19 @@ function clone<T>(value: T): T {
   return structuredClone(value);
 }
 
+function toMarketListing(item: InventoryItem, players: Map<string, Player>): MarketListing | null {
+  const seller = players.get(item.playerId);
+  if (!item.marketListed || !seller) {
+    return null;
+  }
+  return {
+    inventoryItemId: item.id,
+    sellerPlayerId: seller.id,
+    sellerName: seller.name,
+    itemId: item.itemId
+  };
+}
+
 export class InMemoryRepository implements GameRepository {
   private readonly users = new Map<string, StoredUser>();
   private readonly players = new Map<string, Player>();
@@ -28,6 +42,7 @@ export class InMemoryRepository implements GameRepository {
   private readonly guilds = new Map<string, Guild>();
   private readonly battles = new Map<string, BattleRecord>();
   private readonly tournamentEntries = new Map<string, TournamentEntry>();
+  private readonly achievementClaims = new Map<string, { playerId: string; achievementId: string; claimedAt: string }>();
   private readonly chatMessages = new Map<string, ChatMessage>();
   private shopConfig: ShopConfig | null = null;
 
@@ -110,6 +125,8 @@ export class InMemoryRepository implements GameRepository {
       tag: input.tag.toUpperCase(),
       description: input.description,
       ownerUserId: input.ownerUserId,
+      warsWon: 0,
+      warsLost: 0,
       createdAt: new Date().toISOString()
     };
     this.guilds.set(guild.id, guild);
@@ -121,6 +138,14 @@ export class InMemoryRepository implements GameRepository {
   async getGuildById(id: string): Promise<Guild | null> {
     const guild = this.guilds.get(id);
     return guild ? clone(guild) : null;
+  }
+
+  async listGuilds(): Promise<Guild[]> {
+    return [...this.guilds.values()].map(clone);
+  }
+
+  async saveGuild(guild: Guild): Promise<void> {
+    this.guilds.set(guild.id, clone(guild));
   }
 
   async addBattle(battle: BattleRecord): Promise<void> {
@@ -154,6 +179,39 @@ export class InMemoryRepository implements GameRepository {
   async saveTournamentClaim(player: Player, entry: TournamentEntry): Promise<void> {
     this.players.set(player.id, clone(player));
     this.tournamentEntries.set(`${entry.tournamentId}:${entry.playerId}`, clone(entry));
+  }
+
+  async listAchievementClaims(playerId: string): Promise<string[]> {
+    return [...this.achievementClaims.values()]
+      .filter((claim) => claim.playerId === playerId)
+      .map((claim) => claim.achievementId);
+  }
+
+  async saveAchievementClaim(player: Player, achievementId: string): Promise<void> {
+    this.players.set(player.id, clone(player));
+    this.achievementClaims.set(`${player.id}:${achievementId}`, {
+      playerId: player.id,
+      achievementId,
+      claimedAt: new Date().toISOString()
+    });
+  }
+
+  async getMarketListing(inventoryItemId: string): Promise<MarketListing | null> {
+    const item = this.inventory.get(inventoryItemId);
+    return item ? toMarketListing(item, this.players) : null;
+  }
+
+  async listMarketListings(): Promise<MarketListing[]> {
+    return [...this.inventory.values()]
+      .map((item) => toMarketListing(item, this.players))
+      .filter((listing): listing is MarketListing => Boolean(listing));
+  }
+
+  async completeMarketSale(seller: Player, buyer: Player, listing: MarketListing, buyerItem: InventoryItem): Promise<void> {
+    this.players.set(seller.id, clone(seller));
+    this.players.set(buyer.id, clone(buyer));
+    this.inventory.delete(listing.inventoryItemId);
+    this.inventory.set(buyerItem.id, clone(buyerItem));
   }
 
   async addChatMessage(message: ChatMessage): Promise<void> {

@@ -70,11 +70,16 @@ export const api = {
   startMission: (missionId: string) => request<{ state: GameState }>(`/game/missions/${missionId}/start`, { method: 'POST' }),
   completeMission: (missionId: string) => request<{ state: GameState }>(`/game/missions/${missionId}/complete`, { method: 'POST' }),
   claimMission: (missionId: string) => request<{ state: GameState; rewardXp: number; rewardGold: number; rewardHonor: number }>(`/game/missions/${missionId}/claim`, { method: 'POST' }),
+  claimAchievement: (achievementId: string) => request<{ state: GameState; rewardGold: number; rewardXp: number; rewardHonor: number }>(`/game/achievements/${achievementId}/claim`, { method: 'POST' }),
+  listMarketItem: (inventoryItemId: string) => request<{ state: GameState }>(`/game/market/${inventoryItemId}/list`, { method: 'POST' }),
+  unlistMarketItem: (inventoryItemId: string) => request<{ state: GameState }>(`/game/market/${inventoryItemId}/unlist`, { method: 'POST' }),
+  buyMarketItem: (inventoryItemId: string) => request<{ state: GameState }>(`/game/market/${inventoryItemId}/buy`, { method: 'POST' }),
   upgrade: (input: UpgradeInput) => request<{ state: GameState; cost: number }>('/game/upgrades', { method: 'POST', body: input }),
   buyItem: (itemId: string) => request<{ state: GameState }>('/game/shop/buy', { method: 'POST', body: { itemId } }),
   equipItem: (inventoryItemId: string) => request<{ state: GameState }>(`/game/inventory/${inventoryItemId}/equip`, { method: 'POST' }),
   unequipItem: (inventoryItemId: string) => request<{ state: GameState }>(`/game/inventory/${inventoryItemId}/unequip`, { method: 'POST' }),
   createGuild: (input: CreateGuildInput) => request<{ state: GameState }>('/game/guilds', { method: 'POST', body: input }),
+  guildWar: (targetGuildId: string) => request<{ state: GameState; battle: BattleRecord }>('/game/guilds/war', { method: 'POST', body: { targetGuildId } }),
   advanceStory: () => request<{ state: GameState }>('/game/story/advance', { method: 'POST' }),
   listChat: () => request<{ messages: ChatMessage[] }>('/chat')
 };

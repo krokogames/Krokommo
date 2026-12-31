@@ -46,6 +46,7 @@ describe('crafting and missions', () => {
       playerId: player.id,
       itemId: 'rusty-sword',
       equipped: false,
+      marketListed: false,
       acquiredAt: now.toISOString()
     };
     await repository.savePlayerAndInventory(player, [inventoryItem]);

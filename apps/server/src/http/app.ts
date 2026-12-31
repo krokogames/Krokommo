@@ -126,6 +126,22 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     res.json(await service.claimMission((req as AuthRequest).userId, req.params.missionId));
   }));
 
+  app.post('/api/game/achievements/:achievementId/claim', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.claimAchievement((req as AuthRequest).userId, req.params.achievementId));
+  }));
+
+  app.post('/api/game/market/:inventoryItemId/list', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.setMarketListing((req as AuthRequest).userId, req.params.inventoryItemId, true));
+  }));
+
+  app.post('/api/game/market/:inventoryItemId/unlist', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.setMarketListing((req as AuthRequest).userId, req.params.inventoryItemId, false));
+  }));
+
+  app.post('/api/game/market/:inventoryItemId/buy', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.buyMarketItem((req as AuthRequest).userId, req.params.inventoryItemId));
+  }));
+
   app.post('/api/game/training/start', requireAuth, asyncRoute(async (req, res) => {
     res.json(await service.startTraining((req as AuthRequest).userId));
   }));
@@ -164,6 +180,10 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
 
   app.post('/api/game/guilds', requireAuth, asyncRoute(async (req, res) => {
     res.json(await service.createGuild((req as AuthRequest).userId, req.body ?? {}));
+  }));
+
+  app.post('/api/game/guilds/war', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.guildWar((req as AuthRequest).userId, req.body ?? {}));
   }));
 
   app.post('/api/game/story/advance', requireAuth, asyncRoute(async (req, res) => {

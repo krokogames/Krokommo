@@ -10,6 +10,9 @@ export function setupWebsocket(io: Server, service: GameService, jwtSecret: stri
   service.events.on('story', ({ userId, chapterIndex }) => {
     io.to(`user:${userId}`).emit(gameEvents.story, { chapterIndex });
   });
+  service.events.on('market', () => {
+    io.emit(gameEvents.market, {});
+  });
 
   io.use((socket, next) => {
     try {
