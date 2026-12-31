@@ -13,6 +13,7 @@ import { Chat } from './Chat.js';
 import { CharacterPreview } from './CharacterPreview.js';
 import { Shop } from './Shop.js';
 import { TrainingTavern } from './TrainingTavern.js';
+import { TournamentPanel } from './TournamentPanel.js';
 
 interface GameScreenProps {
   state: GameState;
@@ -21,12 +22,13 @@ interface GameScreenProps {
 }
 
 type ConnectionState = 'connecting' | 'online' | 'disconnected';
-type GameSection = 'character' | 'story' | 'training' | 'shop' | 'guild' | 'battles' | 'chat';
+type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'shop' | 'guild' | 'battles' | 'chat';
 
 const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'character', label: 'character' },
   { id: 'story', label: 'story' },
   { id: 'training', label: 'trainingTavern' },
+  { id: 'tournaments', label: 'tournaments' },
   { id: 'shop', label: 'shopInventory' },
   { id: 'guild', label: 'guild' },
   { id: 'battles', label: 'recentBattles' },
@@ -220,6 +222,8 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
           </section>
 
           <TrainingTavern state={state} onState={onState} hidden={activeSection !== 'training'} />
+
+          <TournamentPanel state={state} onState={onState} hidden={activeSection !== 'tournaments'} />
 
           <Shop state={state} onState={onState} hidden={activeSection !== 'shop'} />
 

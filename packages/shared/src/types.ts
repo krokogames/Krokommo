@@ -33,6 +33,33 @@ export interface TavernQuest {
   itemRewardId: string | null;
 }
 
+export type TournamentStatus = 'registered' | 'completed' | 'claimed';
+
+export interface TournamentDefinition {
+  id: string;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  rounds: number;
+  rewardGold: number;
+  rewardXp: number;
+  rewardHonor: number;
+}
+
+export interface TournamentEntry {
+  tournamentId: string;
+  playerId: string;
+  currentRound: number;
+  status: TournamentStatus;
+  registeredAt: string;
+  completedAt: string | null;
+  claimedAt: string | null;
+}
+
+export interface TournamentState {
+  definition: TournamentDefinition;
+  entry: TournamentEntry | null;
+}
+
 export interface Player {
   id: string;
   userId: string;
@@ -133,6 +160,7 @@ export interface GameState {
   player: Player;
   guild: Guild | null;
   recentBattles: BattleRecord[];
+  tournaments: TournamentState[];
   inventory: InventoryItem[];
   items: ItemDefinition[];
   shopRotationHours: number;

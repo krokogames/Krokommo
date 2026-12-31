@@ -4,6 +4,8 @@ import {
   isLocale,
   shopItems,
   storyChapters,
+  getTournamentDefinition,
+  tournamentDefinitions,
   type BattleRecord,
   type ChatMessage,
   type CreateGuildInput,
@@ -11,8 +13,12 @@ import {
   type GameState,
   type InventoryItem,
   type LoginInput,
+  type Player,
   type RegisterInput,
   type ShopConfig,
+  type TournamentDefinition,
+  type TournamentEntry,
+  type TournamentState,
   type UpgradeInput,
   type User
 } from '@krokommo/shared';
@@ -29,6 +35,7 @@ import {
 import { addItemBonuses, removeItemBonuses } from './itemEngine.js';
 import { generateTavernQuest, generateTavernQuests } from './tavernEngine.js';
 import { generateShopRotation } from './shopEngine.js';
+import { createTournamentOpponent } from './tournamentEngine.js';
 import type { GameRepository, StoredUser } from './repository.js';
 
 interface ActionResult {
@@ -163,7 +170,12 @@ export class GameService {
     const guild = player.guildId ? await this.repository.getGuildById(player.guildId) : null;
     const recentBattles = await this.repository.listBattles(player.id, 8);
     const inventory = await this.repository.listInventory(player.id);
-    return { player, guild, recentBattles, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
+    const tournaments = await this.getTournamentsForPlayer(player);
+    return { player, guild, recentBattles, tournaments, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
+  }
+
+  async getTournaments(userId: string): Promise<TournamentState[]> {
+    return this.getTournamentsForPlayer(await this.requirePlayer(userId));
   }
 
   async startTraining(userId: string): Promise<ActionResult> {
@@ -366,6 +378,129 @@ export class GameService {
     return { state: await this.getState(userId), battle };
   }
 
+  async registerTournament(userId: string, tournamentId: string): Promise<ActionResult> {
+    const definition = this.requireTournament(tournamentId);
+    const config = await this.getConfig();
+    if (!config.arenaEnabled) {
+      throw new HttpError(403, 'arenaDisabled');
+    }
+    const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    const existing = await this.repository.getTournamentEntry(definition.id, player.id);
+    if (existing) {
+      if (existing.status === 'claimed') {
+        throw new HttpError(400, 'tournamentAlreadyClaimed');
+      }
+      throw new HttpError(400, 'tournamentAlreadyRegistered');
+    }
+    const entry: TournamentEntry = {
+      tournamentId: definition.id,
+      playerId: player.id,
+      currentRound: 0,
+      status: 'registered',
+      registeredAt: this.now().toISOString(),
+      completedAt: null,
+      claimedAt: null
+    };
+    await this.repository.saveTournamentEntry(entry);
+    return { state: await this.getState(userId) };
+  }
+
+  async fightTournament(userId: string, tournamentId: string): Promise<ActionResult & { battle: BattleRecord }> {
+    const definition = this.requireTournament(tournamentId);
+    const config = await this.getConfig();
+    if (!config.arenaEnabled) {
+      throw new HttpError(403, 'arenaDisabled');
+    }
+    const attacker = await this.requirePlayer(userId);
+    if (attacker.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    const entry = await this.repository.getTournamentEntry(definition.id, attacker.id);
+    if (!entry) {
+      throw new HttpError(400, 'tournamentNotRegistered');
+    }
+    if (entry.status === 'claimed') {
+      throw new HttpError(400, 'tournamentAlreadyClaimed');
+    }
+    if (entry.status === 'completed' || entry.currentRound >= definition.rounds) {
+      throw new HttpError(400, 'tournamentRewardPending');
+    }
+    const user = await this.repository.findUserById(userId);
+    if (!user) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const defender = createTournamentOpponent(attacker, user.locale, entry.currentRound);
+    const outcome = resolveBattle(attacker, defender, this.random);
+    const won = outcome.winnerId === attacker.id;
+    const currentRound = won ? entry.currentRound + 1 : 0;
+    const completed = won && currentRound >= definition.rounds;
+    const updatedEntry: TournamentEntry = {
+      ...entry,
+      currentRound,
+      status: completed ? 'completed' : 'registered',
+      completedAt: completed ? this.now().toISOString() : null,
+      claimedAt: null
+    };
+    await this.repository.saveTournamentEntry(updatedEntry);
+    const battle: BattleRecord = {
+      id: randomUUID(),
+      attackerId: attacker.id,
+      attackerName: attacker.name,
+      defenderId: defender.id,
+      defenderName: defender.name,
+      winnerId: outcome.winnerId,
+      attackerDamage: outcome.attackerDamage,
+      defenderDamage: outcome.defenderDamage,
+      goldReward: 0,
+      xpReward: 0,
+      honorReward: 0,
+      createdAt: this.now().toISOString()
+    };
+    await this.repository.addBattle(battle);
+    this.events.emit('battle', { userId, battle });
+    return { state: await this.getState(userId), battle };
+  }
+
+  async claimTournament(userId: string, tournamentId: string): Promise<ActionResult & {
+    rewardGold: number;
+    rewardXp: number;
+    rewardHonor: number;
+  }> {
+    const definition = this.requireTournament(tournamentId);
+    const player = await this.requirePlayer(userId);
+    const entry = await this.repository.getTournamentEntry(definition.id, player.id);
+    if (!entry) {
+      throw new HttpError(400, 'tournamentNotRegistered');
+    }
+    if (entry.status === 'claimed') {
+      throw new HttpError(400, 'tournamentAlreadyClaimed');
+    }
+    if (entry.status !== 'completed' || entry.currentRound < definition.rounds) {
+      throw new HttpError(400, 'tournamentRewardPending');
+    }
+    const updatedPlayer = applyLevelUps({
+      ...player,
+      xp: player.xp + definition.rewardXp,
+      gold: player.gold + definition.rewardGold,
+      honor: player.honor + definition.rewardHonor
+    });
+    const updatedEntry: TournamentEntry = {
+      ...entry,
+      status: 'claimed',
+      claimedAt: this.now().toISOString()
+    };
+    await this.repository.saveTournamentClaim(updatedPlayer, updatedEntry);
+    return {
+      state: await this.getState(userId),
+      rewardGold: definition.rewardGold,
+      rewardXp: definition.rewardXp,
+      rewardHonor: definition.rewardHonor
+    };
+  }
+
   async upgrade(userId: string, input: UpgradeInput): Promise<ActionResult & { cost: number }> {
     const player = await this.requirePlayer(userId);
     if (!['attack', 'defense', 'maxHealth'].includes(input.stat)) {
@@ -530,6 +665,22 @@ export class GameService {
 
   async listChatMessages(): Promise<ChatMessage[]> {
     return this.repository.listChatMessages(50);
+  }
+
+  private async getTournamentsForPlayer(player: Player): Promise<TournamentState[]> {
+    const entries = await this.repository.listTournamentEntries(player.id);
+    return tournamentDefinitions.map((definition) => ({
+      definition,
+      entry: entries.find((entry) => entry.tournamentId === definition.id) ?? null
+    }));
+  }
+
+  private requireTournament(tournamentId: string): TournamentDefinition {
+    const definition = getTournamentDefinition(tournamentId);
+    if (!definition) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    return definition;
   }
 
   private findItem(config: ShopConfig, itemId: string) {
