@@ -6,6 +6,7 @@ import type {
   Locale,
   MarketListing,
   Player,
+  PlayerSummary,
   ShopConfig,
   TournamentEntry,
   User
@@ -34,6 +35,7 @@ export interface GameRepository {
   findUserById(id: string): Promise<User | null>;
   getPlayerByUserId(userId: string): Promise<Player | null>;
   getPlayerById(id: string): Promise<Player | null>;
+  listPlayers(): Promise<PlayerSummary[]>;
   savePlayers(players: Player[]): Promise<void>;
   savePlayerAndInventory(player: Player, items: InventoryItem[]): Promise<void>;
   listInventory(playerId: string): Promise<InventoryItem[]>;

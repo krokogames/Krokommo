@@ -15,6 +15,7 @@ import { AchievementPanel } from './AchievementPanel.js';
 import { CraftingPanel } from './CraftingPanel.js';
 import { GuildWarsPanel } from './GuildWarsPanel.js';
 import { MarketPanel } from './MarketPanel.js';
+import { PvpPanel } from './PvpPanel.js';
 import { MissionPanel } from './MissionPanel.js';
 import { Shop } from './Shop.js';
 import { TrainingTavern } from './TrainingTavern.js';
@@ -27,7 +28,7 @@ interface GameScreenProps {
 }
 
 type ConnectionState = 'connecting' | 'online' | 'disconnected';
-type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'shop' | 'guild' | 'battles' | 'chat';
+type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'pvp' | 'shop' | 'guild' | 'battles' | 'chat';
 
 const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'character', label: 'character' },
@@ -39,6 +40,7 @@ const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'achievements', label: 'achievements' },
   { id: 'market', label: 'market' },
   { id: 'guildWars', label: 'guildWars' },
+  { id: 'pvp', label: 'pvp' },
   { id: 'shop', label: 'shopInventory' },
   { id: 'guild', label: 'guild' },
   { id: 'battles', label: 'recentBattles' },
@@ -245,6 +247,8 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
           <MarketPanel state={state} onState={onState} hidden={activeSection !== 'market'} />
 
           <GuildWarsPanel state={state} onState={onState} hidden={activeSection !== 'guildWars'} />
+
+          <PvpPanel state={state} onState={onState} hidden={activeSection !== 'pvp'} />
 
           <Shop state={state} onState={onState} hidden={activeSection !== 'shop'} />
 

@@ -6,6 +6,7 @@ import type {
   InventoryItem,
   MarketListing,
   Player,
+  PlayerSummary,
   ShopConfig,
   TournamentEntry,
   User
@@ -92,6 +93,17 @@ export class InMemoryRepository implements GameRepository {
   async getPlayerById(id: string): Promise<Player | null> {
     const player = this.players.get(id);
     return player ? clone(player) : null;
+  }
+
+  async listPlayers(): Promise<PlayerSummary[]> {
+    return [...this.players.values()]
+      .map((player) => ({
+        id: player.id,
+        name: player.name,
+        level: player.level,
+        guildId: player.guildId
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   async savePlayers(players: Player[]): Promise<void> {

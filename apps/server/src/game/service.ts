@@ -194,7 +194,8 @@ export class GameService {
       return item ? [{ ...listing, price: item.price }] : [];
     });
     const guilds = await this.repository.listGuilds();
-    return { player, guild, recentBattles, tournaments, achievements, rank, marketListings, guilds, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
+    const players = await this.repository.listPlayers();
+    return { player, guild, recentBattles, tournaments, achievements, rank, marketListings, guilds, players, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
   }
 
   async getTournaments(userId: string): Promise<TournamentState[]> {
@@ -535,6 +536,10 @@ export class GameService {
       persistentDefender = true;
     } else {
       defender = createOpponent(attacker, user.locale);
+    }
+
+    if (persistentDefender && defender.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
     }
 
     const outcome = resolveBattle(attacker, defender);
