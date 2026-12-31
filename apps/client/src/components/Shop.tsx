@@ -6,9 +6,10 @@ import { useI18n } from '../i18n.js';
 interface ShopProps {
   state: GameState;
   onState: (state: GameState) => void;
+  hidden?: boolean;
 }
 
-export function Shop({ state, onState }: ShopProps) {
+export function Shop({ state, onState, hidden = false }: ShopProps) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function Shop({ state, onState }: ShopProps) {
   };
 
   return (
-    <section className="panel shop-panel">
+    <section className="panel shop-panel" hidden={hidden}>
       <div className="shop-heading">
         <h2>{t('shop')}</h2>
         <span className="gold-balance">{state.player.gold} {t('gold')}</span>

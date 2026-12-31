@@ -4,7 +4,7 @@ import type { Socket } from 'socket.io-client';
 import { api } from '../api.js';
 import { useI18n } from '../i18n.js';
 
-export function Chat({ socket }: { socket: Socket | null }) {
+export function Chat({ socket, hidden = false }: { socket: Socket | null; hidden?: boolean }) {
   const { t } = useI18n();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -37,7 +37,7 @@ export function Chat({ socket }: { socket: Socket | null }) {
   };
 
   return (
-    <section className="panel chat-panel">
+    <section className="panel chat-panel" hidden={hidden}>
       <h2>{t('chat')}</h2>
       <div className="chat-messages">
         {messages.length === 0 && <p className="muted">{t('noMessages')}</p>}

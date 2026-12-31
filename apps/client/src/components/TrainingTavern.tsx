@@ -10,9 +10,10 @@ import { useI18n } from '../i18n.js';
 interface TrainingTavernProps {
   state: GameState;
   onState: (state: GameState) => void;
+  hidden?: boolean;
 }
 
-export function TrainingTavern({ state, onState }: TrainingTavernProps) {
+export function TrainingTavern({ state, onState, hidden = false }: TrainingTavernProps) {
   const { t, locale } = useI18n();
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
@@ -64,7 +65,7 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
 
   return (
     <>
-      <section className="panel training-panel">
+      <section className="panel training-panel" hidden={hidden}>
         <h2>{t('training')}</h2>
         {notice && <div className="notice">{notice}</div>}
         {showError && <div className="error-banner">{t(error)}</div>}
@@ -93,7 +94,7 @@ export function TrainingTavern({ state, onState }: TrainingTavernProps) {
         )}
       </section>
 
-      <section className="panel tavern-panel">
+      <section className="panel tavern-panel" hidden={hidden}>
         <h2>{t('tavern')}</h2>
         {trainingActive && <p className="muted">{t('trainingBlocksActions')}</p>}
         {state.player.tavernQuests.length === 0 ? (

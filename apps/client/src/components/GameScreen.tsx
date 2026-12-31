@@ -21,6 +21,17 @@ interface GameScreenProps {
 }
 
 type ConnectionState = 'connecting' | 'online' | 'disconnected';
+type GameSection = 'character' | 'story' | 'training' | 'shop' | 'guild' | 'battles' | 'chat';
+
+const gameSections: { id: GameSection; label: TranslationKey }[] = [
+  { id: 'character', label: 'character' },
+  { id: 'story', label: 'story' },
+  { id: 'training', label: 'trainingTavern' },
+  { id: 'shop', label: 'shopInventory' },
+  { id: 'guild', label: 'guild' },
+  { id: 'battles', label: 'recentBattles' },
+  { id: 'chat', label: 'chat' }
+];
 
 export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
   const { t, locale, setLocale } = useI18n();
@@ -33,6 +44,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
   const [guildName, setGuildName] = useState('');
   const [guildTag, setGuildTag] = useState('');
   const [guildDescription, setGuildDescription] = useState('');
+  const [activeSection, setActiveSection] = useState<GameSection>('character');
 
   useEffect(() => {
     const client = io({ auth: { token: getToken() } });
@@ -143,11 +155,25 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
         </div>
       </header>
 
+      <nav className="game-menu" aria-label={t('gameMenu')}>
+        {gameSections.map((section) => (
+          <button
+            key={section.id}
+            type="button"
+            className={activeSection === section.id ? 'active' : undefined}
+            aria-pressed={activeSection === section.id}
+            onClick={() => setActiveSection(section.id)}
+          >
+            {t(section.label)}
+          </button>
+        ))}
+      </nav>
+
       {notice && <div className="notice">{notice}</div>}
       {showError && <div className="error-banner">{t(error)}</div>}
 
       <main className="game-grid">
-        <section className="panel">
+        <section className="panel" hidden={activeSection !== 'character'}>
           <h2>{t('playerStats')}</h2>
           <p className="player-name">{player.name}</p>
           <CharacterPreview inventory={state.inventory} items={state.items} />
@@ -171,7 +197,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
           </div>
         </section>
 
-        <section className="panel story-panel">
+        <section className="panel story-panel" hidden={activeSection !== 'story'}>
           <h2>{t('story')}</h2>
           {chapter ? (
             <article>
@@ -192,11 +218,11 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
           )}
         </section>
 
-        <TrainingTavern state={state} onState={onState} />
+        <TrainingTavern state={state} onState={onState} hidden={activeSection !== 'training'} />
 
-        <Shop state={state} onState={onState} />
+        <Shop state={state} onState={onState} hidden={activeSection !== 'shop'} />
 
-        <section className="panel">
+        <section className="panel" hidden={activeSection !== 'guild'}>
           <h2>{t('guild')}</h2>
           {state.guild ? (
             <div>
@@ -216,7 +242,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
           )}
         </section>
 
-        <section className="panel">
+        <section className="panel" hidden={activeSection !== 'battles'}>
           <h2>{t('recentBattles')}</h2>
           {state.recentBattles.length === 0 ? (
             <p className="muted">{t('noBattles')}</p>
@@ -236,7 +262,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
           )}
         </section>
 
-        <Chat socket={socket} />
+        <Chat socket={socket} hidden={activeSection !== 'chat'} />
       </main>
     </div>
   );
