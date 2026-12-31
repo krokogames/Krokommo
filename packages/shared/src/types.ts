@@ -19,6 +19,9 @@ export interface PlayerSummary {
   name: string;
   level: number;
   guildId: string | null;
+  pvpWins: number;
+  pvpLosses: number;
+  honor: number;
 }
 
 export interface TrainingSession {
@@ -126,6 +129,50 @@ export interface RankDefinition {
   minHonor: number;
 }
 
+export interface BossDefinition {
+  id: string;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  level: number;
+  rewardGold: number;
+  rewardXp: number;
+  rewardHonor: number;
+}
+
+export interface BossState {
+  definition: BossDefinition;
+  wins: number;
+}
+
+export type DailyTaskType = 'battle' | 'craft' | 'mission';
+
+export interface DailyTaskDefinition {
+  id: string;
+  type: DailyTaskType;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  required: number;
+  rewardGold: number;
+  rewardXp: number;
+  rewardHonor: number;
+}
+
+export interface DailyState {
+  date: string;
+  battles: number;
+  crafts: number;
+  missions: number;
+  loginClaimed: boolean;
+  claimedTasks: string[];
+}
+
+export interface DailyTaskState {
+  definition: DailyTaskDefinition;
+  progress: number;
+  completed: boolean;
+  claimed: boolean;
+}
+
 export interface Player {
   id: string;
   userId: string;
@@ -140,6 +187,10 @@ export interface Player {
   defense: number;
   guildId: string | null;
   storyChapterIndex: number;
+  bossWins: Record<string, number>;
+  pvpWins: number;
+  pvpLosses: number;
+  daily: DailyState | null;
   training: TrainingSession | null;
   tavernQuests: TavernQuest[];
   missions: Mission[];
@@ -178,6 +229,7 @@ export interface ChatMessage {
   userId: string;
   username: string;
   text: string;
+  guildId: string | null;
   createdAt: string;
 }
 
@@ -247,6 +299,10 @@ export interface GameState {
   marketListings: MarketListingView[];
   guilds: Guild[];
   players: PlayerSummary[];
+  bosses: BossState[];
+  leaderboard: PlayerSummary[];
+  dailyTasks: DailyTaskState[];
+  dailyLoginClaimed: boolean;
   inventory: InventoryItem[];
   items: ItemDefinition[];
   shopRotationHours: number;

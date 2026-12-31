@@ -56,6 +56,7 @@ export interface GameRepository {
   completeMarketSale(seller: Player, buyer: Player, listing: MarketListing, buyerItem: InventoryItem): Promise<void>;
   addChatMessage(message: ChatMessage): Promise<void>;
   listChatMessages(limit: number): Promise<ChatMessage[]>;
+  listGuildChatMessages(guildId: string, limit: number): Promise<ChatMessage[]>;
   getShopConfig(): Promise<ShopConfig | null>;
   saveShopConfig(config: ShopConfig): Promise<void>;
 }

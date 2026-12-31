@@ -5,6 +5,10 @@ import {
   shopItems,
   storyChapters,
   achievementDefinitions,
+  bossDefinitions,
+  dailyLoginReward,
+  dailyTaskDefinitions,
+  getBossDefinition,
   getRankForPlayer,
   getCraftingRecipe,
   getMissionTemplate,
@@ -12,6 +16,8 @@ import {
   tournamentDefinitions,
   type BattleRecord,
   type AchievementDefinition,
+  type DailyState,
+  type DailyTaskType,
   type ChatMessage,
   type CreateGuildInput,
   type FightInput,
@@ -39,6 +45,7 @@ import {
   upgradeCost
 } from './engine.js';
 import { addItemBonuses, removeItemBonuses } from './itemEngine.js';
+import { createBoss } from './bossEngine.js';
 import { generateTavernQuest, generateTavernQuests } from './tavernEngine.js';
 import { generateShopRotation } from './shopEngine.js';
 import { generateMissions } from './missionEngine.js';
@@ -149,6 +156,7 @@ export class GameService {
     const config = await this.getConfig();
     let player = await this.requirePlayer(userId);
     let changed = false;
+    const today = this.now().toISOString().slice(0, 10);
     if (!player.tavernQuests?.length || player.tavernQuests.some((quest) => !quest.durationMinutes)) {
       player = {
         ...player,
@@ -161,6 +169,13 @@ export class GameService {
     }
     if (!player.missions?.length) {
       player = { ...player, missions: generateMissions() };
+      changed = true;
+    }
+    if (!player.daily || player.daily.date !== today) {
+      player = {
+        ...player,
+        daily: { date: today, battles: 0, crafts: 0, missions: 0, loginClaimed: false, claimedTasks: [] }
+      };
       changed = true;
     }
     if (!player.shopRotation || new Date(player.shopRotation.finishesAt).getTime() <= this.now().getTime()) {
@@ -195,7 +210,28 @@ export class GameService {
     });
     const guilds = await this.repository.listGuilds();
     const players = await this.repository.listPlayers();
-    return { player, guild, recentBattles, tournaments, achievements, rank, marketListings, guilds, players, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
+    const bosses = bossDefinitions.map((definition) => ({
+      definition,
+      wins: player.bossWins[definition.id] ?? 0
+    }));
+    const leaderboard = [...players]
+      .sort((a, b) => b.pvpWins - a.pvpWins || b.honor - a.honor || b.level - a.level)
+      .slice(0, 10);
+    const dailyTasks = dailyTaskDefinitions.map((definition) => {
+      const progress = definition.type === 'battle'
+        ? player.daily?.battles ?? 0
+        : definition.type === 'craft'
+          ? player.daily?.crafts ?? 0
+          : player.daily?.missions ?? 0;
+      return {
+        definition,
+        progress,
+        completed: progress >= definition.required,
+        claimed: player.daily?.claimedTasks.includes(definition.id) ?? false
+      };
+    });
+    const dailyLoginClaimed = player.daily?.loginClaimed ?? false;
+    return { player, guild, recentBattles, tournaments, achievements, rank, marketListings, guilds, players, bosses, leaderboard, dailyTasks, dailyLoginClaimed, inventory, items: config.items, shopRotationHours: config.rotationHours, config };
   }
 
   async getTournaments(userId: string): Promise<TournamentState[]> {
@@ -388,10 +424,10 @@ export class GameService {
       status: 'completed',
       completedAt: this.now().toISOString()
     };
-    await this.repository.savePlayers([{
+    await this.repository.savePlayers([this.incrementDaily({
       ...player,
       missions: player.missions.map((candidate) => candidate.id === missionId ? updatedMission : candidate)
-    }]);
+    }, 'mission')]);
     return { state: await this.getState(userId) };
   }
 
@@ -464,20 +500,26 @@ export class GameService {
     const attackerWon = outcome.winnerId === attacker.id;
     const attackerRewards = battleRewards(attacker, defender, attackerWon);
     const defenderRewards = battleRewards(defender, attacker, !attackerWon);
-    const updatedAttacker = applyLevelUps({
+    let updatedAttacker = applyLevelUps({
       ...attacker,
       xp: attacker.xp + attackerRewards.xp,
       gold: attacker.gold + attackerRewards.gold,
       honor: attacker.honor + attackerRewards.honor,
+      pvpWins: attacker.pvpWins + (attackerWon ? 1 : 0),
+      pvpLosses: attacker.pvpLosses + (attackerWon ? 0 : 1),
       health: attacker.maxHealth
     });
-    const updatedDefender = applyLevelUps({
+    updatedAttacker = attackerWon ? this.incrementDaily(updatedAttacker, 'battle') : updatedAttacker;
+    let updatedDefender = applyLevelUps({
       ...defender,
       xp: defender.xp + defenderRewards.xp,
       gold: defender.gold + defenderRewards.gold,
       honor: defender.honor + defenderRewards.honor,
+      pvpWins: defender.pvpWins + (attackerWon ? 0 : 1),
+      pvpLosses: defender.pvpLosses + (attackerWon ? 1 : 0),
       health: defender.maxHealth
     });
+    updatedDefender = !attackerWon ? this.incrementDaily(updatedDefender, 'battle') : updatedDefender;
     const updatedAttackerGuild = {
       ...attackerGuild,
       warsWon: attackerGuild.warsWon + (attackerWon ? 1 : 0),
@@ -509,6 +551,61 @@ export class GameService {
     await this.repository.addBattle(battle);
     this.events.emit('battle', { userId: updatedAttacker.userId, battle });
     this.events.emit('battle', { userId: updatedDefender.userId, battle });
+    return { state: await this.getState(userId), battle };
+  }
+
+  async fightBoss(userId: string, bossId: string): Promise<ActionResult & { battle: BattleRecord }> {
+    const definition = getBossDefinition(bossId);
+    if (!definition) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const config = await this.getConfig();
+    if (!config.arenaEnabled) {
+      throw new HttpError(403, 'arenaDisabled');
+    }
+    const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    const user = await this.repository.findUserById(userId);
+    if (!user) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    const boss = createBoss(player, definition, user.locale);
+    const outcome = resolveBattle(player, boss, this.random);
+    const won = outcome.winnerId === player.id;
+    const rewards = won
+      ? { gold: definition.rewardGold, xp: definition.rewardXp, honor: definition.rewardHonor }
+      : { gold: 0, xp: 0, honor: 0 };
+    const updated = applyLevelUps({
+      ...player,
+      xp: player.xp + rewards.xp,
+      gold: player.gold + rewards.gold,
+      honor: player.honor + rewards.honor,
+      bossWins: {
+        ...player.bossWins,
+        [definition.id]: (player.bossWins[definition.id] ?? 0) + (won ? 1 : 0)
+      },
+      health: player.maxHealth
+    });
+    const updatedPlayer = won ? this.incrementDaily(updated, 'battle') : updated;
+    await this.repository.savePlayers([updatedPlayer]);
+    const battle: BattleRecord = {
+      id: randomUUID(),
+      attackerId: player.id,
+      attackerName: player.name,
+      defenderId: boss.id,
+      defenderName: boss.name,
+      winnerId: outcome.winnerId,
+      attackerDamage: outcome.attackerDamage,
+      defenderDamage: outcome.defenderDamage,
+      goldReward: rewards.gold,
+      xpReward: rewards.xp,
+      honorReward: rewards.honor,
+      createdAt: this.now().toISOString()
+    };
+    await this.repository.addBattle(battle);
+    this.events.emit('battle', { userId, battle });
     return { state: await this.getState(userId), battle };
   }
 
@@ -550,19 +647,25 @@ export class GameService {
       xp: attacker.xp + rewards.xp,
       gold: attacker.gold + rewards.gold,
       honor: attacker.honor + rewards.honor,
+      pvpWins: attacker.pvpWins + (persistentDefender && attackerWon ? 1 : 0),
+      pvpLosses: attacker.pvpLosses + (persistentDefender && !attackerWon ? 1 : 0),
       health: attacker.maxHealth
     });
+    updatedAttacker = attackerWon ? this.incrementDaily(updatedAttacker, 'battle') : updatedAttacker;
     const playersToSave = [updatedAttacker];
 
     if (persistentDefender) {
       const defenderRewards = battleRewards(defender, attacker, !attackerWon);
-      const updatedDefender = applyLevelUps({
+      let updatedDefender = applyLevelUps({
         ...defender,
         xp: defender.xp + defenderRewards.xp,
         gold: defender.gold + defenderRewards.gold,
         honor: defender.honor + defenderRewards.honor,
+        pvpWins: defender.pvpWins + (attackerWon ? 0 : 1),
+        pvpLosses: defender.pvpLosses + (attackerWon ? 1 : 0),
         health: defender.maxHealth
       });
+      updatedDefender = !attackerWon ? this.incrementDaily(updatedDefender, 'battle') : updatedDefender;
       playersToSave.push(updatedDefender);
     }
 
@@ -660,6 +763,9 @@ export class GameService {
       claimedAt: null
     };
     await this.repository.saveTournamentEntry(updatedEntry);
+    if (won) {
+      await this.repository.savePlayers([this.incrementDaily(attacker, 'battle')]);
+    }
     const battle: BattleRecord = {
       id: randomUUID(),
       attackerId: attacker.id,
@@ -767,6 +873,68 @@ export class GameService {
     return { state: await this.getState(userId) };
   }
 
+  async claimDailyTask(userId: string, taskId: string): Promise<ActionResult & {
+    rewardGold: number;
+    rewardXp: number;
+    rewardHonor: number;
+  }> {
+    const state = await this.getState(userId);
+    const player = state.player;
+    const task = state.dailyTasks.find((candidate) => candidate.definition.id === taskId);
+    if (!task) {
+      throw new HttpError(404, 'invalidInput');
+    }
+    if (task.claimed) {
+      throw new HttpError(400, 'dailyTaskAlreadyClaimed');
+    }
+    if (!task.completed) {
+      throw new HttpError(400, 'dailyTaskNotCompleted');
+    }
+    const daily = player.daily;
+    if (!daily) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const definition = task.definition;
+    const updatedPlayer = applyLevelUps({
+      ...player,
+      xp: player.xp + definition.rewardXp,
+      gold: player.gold + definition.rewardGold,
+      honor: player.honor + definition.rewardHonor,
+      daily: { ...daily, claimedTasks: [...daily.claimedTasks, taskId] }
+    });
+    await this.repository.savePlayers([updatedPlayer]);
+    return {
+      state: await this.getState(userId),
+      rewardGold: definition.rewardGold,
+      rewardXp: definition.rewardXp,
+      rewardHonor: definition.rewardHonor
+    };
+  }
+
+  async claimDailyLogin(userId: string): Promise<ActionResult & { rewardGold: number; rewardXp: number }> {
+    const state = await this.getState(userId);
+    const player = state.player;
+    const daily = player.daily;
+    if (!daily) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (daily.loginClaimed) {
+      throw new HttpError(400, 'dailyLoginAlreadyClaimed');
+    }
+    const updatedPlayer = applyLevelUps({
+      ...player,
+      xp: player.xp + dailyLoginReward.xp,
+      gold: player.gold + dailyLoginReward.gold,
+      daily: { ...daily, loginClaimed: true }
+    });
+    await this.repository.savePlayers([updatedPlayer]);
+    return {
+      state: await this.getState(userId),
+      rewardGold: dailyLoginReward.gold,
+      rewardXp: dailyLoginReward.xp
+    };
+  }
+
   async claimAchievement(userId: string, achievementId: string): Promise<ActionResult & {
     rewardGold: number;
     rewardXp: number;
@@ -830,7 +998,7 @@ export class GameService {
         marketListed: false,
         acquiredAt: this.now().toISOString()
       };
-      const updated = { ...player, gold: player.gold - recipe.goldCost };
+      const updated = this.incrementDaily({ ...player, gold: player.gold - recipe.goldCost }, 'craft');
       await this.repository.savePlayerAndInventory(updated, [...inventory, inventoryItem]);
       return { state: await this.getState(userId) };
     }
@@ -857,6 +1025,7 @@ export class GameService {
     const updatedInventory = inventory.map((item) => item.id === target.id
       ? { ...item, itemId: resultItem.id, acquiredAt: this.now().toISOString() }
       : item);
+    updatedPlayer = this.incrementDaily(updatedPlayer, 'craft');
     await this.repository.savePlayerAndInventory(updatedPlayer, updatedInventory);
     return { state: await this.getState(userId) };
   }
@@ -1021,6 +1190,7 @@ export class GameService {
       userId: user.id,
       username: user.username,
       text: cleanText,
+      guildId: null,
       createdAt: new Date().toISOString()
     };
     await this.repository.addChatMessage(message);
@@ -1029,6 +1199,45 @@ export class GameService {
 
   async listChatMessages(): Promise<ChatMessage[]> {
     return this.repository.listChatMessages(50);
+  }
+
+  async addGuildChatMessage(userId: string, text: string): Promise<ChatMessage> {
+    const user = await this.repository.findUserById(userId);
+    const player = await this.repository.getPlayerByUserId(userId);
+    const cleanText = text?.trim() ?? '';
+    if (!user || !player?.guildId || cleanText.length === 0 || cleanText.length > 280) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    const message: ChatMessage = {
+      id: randomUUID(),
+      userId: user.id,
+      username: user.username,
+      text: cleanText,
+      guildId: player.guildId,
+      createdAt: this.now().toISOString()
+    };
+    await this.repository.addChatMessage(message);
+    this.events.emit('guildChat', { message });
+    return message;
+  }
+
+  async listGuildChatMessages(userId: string): Promise<ChatMessage[]> {
+    const player = await this.requirePlayer(userId);
+    if (!player.guildId) {
+      throw new HttpError(400, 'noGuild');
+    }
+    return this.repository.listGuildChatMessages(player.guildId, 50);
+  }
+
+  private incrementDaily(player: Player, type: DailyTaskType): Player {
+    const today = this.now().toISOString().slice(0, 10);
+    const daily: DailyState = player.daily?.date === today
+      ? player.daily
+      : { date: today, battles: 0, crafts: 0, missions: 0, loginClaimed: false, claimedTasks: [] };
+    const updated = { ...daily };
+    const field = type === 'battle' ? 'battles' : type === 'craft' ? 'crafts' : 'missions';
+    updated[field] += 1;
+    return { ...player, daily: updated };
   }
 
   private isAchievementCompleted(definition: AchievementDefinition, player: Player): boolean {

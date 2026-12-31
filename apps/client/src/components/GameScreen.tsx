@@ -10,6 +10,10 @@ import { io, type Socket } from 'socket.io-client';
 import { api, ApiError, getToken } from '../api.js';
 import { useI18n } from '../i18n.js';
 import { Chat } from './Chat.js';
+import { BossPanel } from './BossPanel.js';
+import { DailyPanel } from './DailyPanel.js';
+import { GuildChatPanel } from './GuildChatPanel.js';
+import { LeaderboardPanel } from './LeaderboardPanel.js';
 import { CharacterPreview } from './CharacterPreview.js';
 import { AchievementPanel } from './AchievementPanel.js';
 import { CraftingPanel } from './CraftingPanel.js';
@@ -28,7 +32,7 @@ interface GameScreenProps {
 }
 
 type ConnectionState = 'connecting' | 'online' | 'disconnected';
-type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'pvp' | 'shop' | 'guild' | 'battles' | 'chat';
+type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'pvp' | 'bosses' | 'leaderboard' | 'daily' | 'shop' | 'guild' | 'guildChat' | 'battles' | 'chat';
 
 const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'character', label: 'character' },
@@ -41,8 +45,12 @@ const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'market', label: 'market' },
   { id: 'guildWars', label: 'guildWars' },
   { id: 'pvp', label: 'pvp' },
+  { id: 'bosses', label: 'bossArena' },
+  { id: 'leaderboard', label: 'leaderboard' },
+  { id: 'daily', label: 'dailyMissions' },
   { id: 'shop', label: 'shopInventory' },
   { id: 'guild', label: 'guild' },
+  { id: 'guildChat', label: 'guildChat' },
   { id: 'battles', label: 'recentBattles' },
   { id: 'chat', label: 'chat' }
 ];
@@ -250,6 +258,12 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
 
           <PvpPanel state={state} onState={onState} hidden={activeSection !== 'pvp'} />
 
+          <BossPanel state={state} onState={onState} hidden={activeSection !== 'bosses'} />
+
+          <LeaderboardPanel state={state} hidden={activeSection !== 'leaderboard'} />
+
+          <DailyPanel state={state} onState={onState} hidden={activeSection !== 'daily'} />
+
           <Shop state={state} onState={onState} hidden={activeSection !== 'shop'} />
 
           <section className="panel" hidden={activeSection !== 'guild'}>
@@ -291,6 +305,8 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
               </ul>
             )}
           </section>
+
+          <GuildChatPanel state={state} socket={socket} hidden={activeSection !== 'guildChat'} />
 
           <Chat socket={socket} hidden={activeSection !== 'chat'} />
         </main>

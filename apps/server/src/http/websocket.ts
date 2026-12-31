@@ -13,6 +13,9 @@ export function setupWebsocket(io: Server, service: GameService, jwtSecret: stri
   service.events.on('market', () => {
     io.emit(gameEvents.market, {});
   });
+  service.events.on('guildChat', ({ message }) => {
+    io.to(`guild:${message.guildId}`).emit(gameEvents.guildChat, { message });
+  });
 
   io.use((socket, next) => {
     try {
@@ -29,6 +32,9 @@ export function setupWebsocket(io: Server, service: GameService, jwtSecret: stri
     const userId = socket.data.userId as string;
     void socket.join(`user:${userId}`);
     void service.getState(userId).then((state) => {
+      if (state.player.guildId) {
+        void socket.join(`guild:${state.player.guildId}`);
+      }
       socket.emit(gameEvents.state, { state });
     }).catch(() => {
       socket.disconnect();
@@ -38,6 +44,20 @@ export function setupWebsocket(io: Server, service: GameService, jwtSecret: stri
       void service.addChatMessage(userId, input?.text ?? '').then((message) => {
         io.emit(gameEvents.chat, { message });
       }).catch(() => {
+        socket.emit('action:error', { error: 'invalidInput' });
+      });
+    });
+
+    socket.on('guildChat:join', () => {
+      void service.getState(userId).then((state) => {
+        if (state.player.guildId) {
+          void socket.join(`guild:${state.player.guildId}`);
+        }
+      }).catch(() => undefined);
+    });
+
+    socket.on('guildChat:send', (input: { text?: string }) => {
+      void service.addGuildChatMessage(userId, input?.text ?? '').catch(() => {
         socket.emit('action:error', { error: 'invalidInput' });
       });
     });

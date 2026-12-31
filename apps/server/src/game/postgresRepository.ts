@@ -45,6 +45,10 @@ interface PlayerRow {
   defense: number;
   guild_id: string | null;
   story_chapter_index: number;
+  boss_wins: Player['bossWins'];
+  pvp_wins: number;
+  pvp_losses: number;
+  daily: Player['daily'];
   training: Player['training'];
   tavern_quests: Player['tavernQuests'];
   missions: Player['missions'];
@@ -57,6 +61,9 @@ interface PlayerSummaryRow {
   name: string;
   level: number;
   guild_id: string | null;
+  pvp_wins: number;
+  pvp_losses: number;
+  honor: number;
 }
 
 interface GuildRow {
@@ -106,6 +113,7 @@ interface ChatRow {
   user_id: string;
   username: string;
   text: string;
+  guild_id: string | null;
   created_at: Date;
 }
 
@@ -154,6 +162,10 @@ function toPlayer(row: PlayerRow): Player {
     defense: row.defense,
     guildId: row.guild_id,
     storyChapterIndex: row.story_chapter_index,
+    bossWins: row.boss_wins,
+    pvpWins: row.pvp_wins,
+    pvpLosses: row.pvp_losses,
+    daily: row.daily,
     training: row.training,
     tavernQuests: row.tavern_quests,
     missions: row.missions,
@@ -167,7 +179,10 @@ function toPlayerSummary(row: PlayerSummaryRow): PlayerSummary {
     id: row.id,
     name: row.name,
     level: row.level,
-    guildId: row.guild_id
+    guildId: row.guild_id,
+    pvpWins: row.pvp_wins,
+    pvpLosses: row.pvp_losses,
+    honor: row.honor
   };
 }
 
@@ -219,6 +234,7 @@ function toChatMessage(row: ChatRow): ChatMessage {
     userId: row.user_id,
     username: row.username,
     text: row.text,
+    guildId: row.guild_id,
     createdAt: row.created_at.toISOString()
   };
 }
@@ -288,8 +304,8 @@ export class PostgresRepository implements GameRepository {
       );
       await client.query(
         `INSERT INTO players
-          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, training, tavern_quests, missions, shop_rotation, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, boss_wins, pvp_wins, pvp_losses, daily, training, tavern_quests, missions, shop_rotation, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
         [
           player.id,
           player.userId,
@@ -304,6 +320,10 @@ export class PostgresRepository implements GameRepository {
           player.defense,
           player.guildId,
           player.storyChapterIndex,
+          JSON.stringify(player.bossWins),
+          player.pvpWins,
+          player.pvpLosses,
+          JSON.stringify(player.daily),
           player.training,
           JSON.stringify(player.tavernQuests),
           JSON.stringify(player.missions),
@@ -344,7 +364,7 @@ export class PostgresRepository implements GameRepository {
 
   async listPlayers(): Promise<PlayerSummary[]> {
     const result = await this.pool.query<PlayerSummaryRow>(
-      'SELECT id, name, level, guild_id FROM players ORDER BY name ASC'
+      'SELECT id, name, level, guild_id, pvp_wins, pvp_losses, honor FROM players ORDER BY name ASC'
     );
     return result.rows.map(toPlayerSummary);
   }
@@ -540,19 +560,30 @@ export class PostgresRepository implements GameRepository {
 
   async addChatMessage(message: ChatMessage): Promise<void> {
     await this.pool.query(
-      `INSERT INTO chat_messages (id, user_id, username, text, created_at)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [message.id, message.userId, message.username, message.text, message.createdAt]
+      `INSERT INTO chat_messages (id, user_id, username, text, guild_id, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [message.id, message.userId, message.username, message.text, message.guildId, message.createdAt]
     );
   }
 
   async listChatMessages(limit: number): Promise<ChatMessage[]> {
     const result = await this.pool.query<ChatRow>(
       `SELECT * FROM (
-         SELECT * FROM chat_messages ORDER BY created_at DESC LIMIT $1
+         SELECT * FROM chat_messages WHERE guild_id IS NULL ORDER BY created_at DESC LIMIT $1
        ) recent
        ORDER BY created_at ASC`,
       [limit]
+    );
+    return result.rows.map(toChatMessage);
+  }
+
+  async listGuildChatMessages(guildId: string, limit: number): Promise<ChatMessage[]> {
+    const result = await this.pool.query<ChatRow>(
+      `SELECT * FROM (
+         SELECT * FROM chat_messages WHERE guild_id = $1 ORDER BY created_at DESC LIMIT $2
+       ) recent
+       ORDER BY created_at ASC`,
+      [guildId, limit]
     );
     return result.rows.map(toChatMessage);
   }
@@ -618,10 +649,14 @@ export class PostgresRepository implements GameRepository {
         defense = $9,
         guild_id = $10,
         story_chapter_index = $11,
-        training = $12,
-        tavern_quests = $13,
-        missions = $14,
-        shop_rotation = $15
+        boss_wins = $12,
+        pvp_wins = $13,
+        pvp_losses = $14,
+        daily = $15,
+        training = $16,
+        tavern_quests = $17,
+        missions = $18,
+        shop_rotation = $19
        WHERE id = $1`,
       [
         player.id,
@@ -635,6 +670,10 @@ export class PostgresRepository implements GameRepository {
         player.defense,
         player.guildId,
         player.storyChapterIndex,
+        JSON.stringify(player.bossWins),
+        player.pvpWins,
+        player.pvpLosses,
+        JSON.stringify(player.daily),
         player.training,
         JSON.stringify(player.tavernQuests),
         JSON.stringify(player.missions),
