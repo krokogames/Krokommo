@@ -291,7 +291,22 @@ const en = {
   disconnected: 'Disconnected',
   aiOpponent: 'Arena opponent',
   playerOpponent: 'Player duel',
-  actionFailed: 'The action could not be completed.'
+  actionFailed: 'The action could not be completed.',
+  payments: 'Payments',
+  paymentDescription: 'Buy gold with PayPal or GoPay. Gold is added after the provider confirms the payment.',
+  paymentsUnavailable: 'Payments are not configured yet.',
+  buyPackage: '{amount} CZK for {gold} gold',
+  paymentCreated: 'Payment created. Continue to the provider to finish it.',
+  continuePayment: 'Continue to payment',
+  refreshPayments: 'Refresh payments',
+  paymentStatusPending: 'Pending',
+  paymentStatusPaid: 'Paid',
+  paymentStatusFailed: 'Failed',
+  paymentStatusCancelled: 'Cancelled',
+  paypal: 'PayPal',
+  gopay: 'GoPay',
+  paymentProviderError: 'The payment provider could not complete the request. Try again later.',
+  invalidWebhook: 'The payment notification could not be verified.'
 };
 
 export type TranslationKey = keyof typeof en;
@@ -587,7 +602,22 @@ const cs: Record<TranslationKey, string> = {
   disconnected: 'Odpojeno',
   aiOpponent: 'Soupeř z arény',
   playerOpponent: 'Souboj hráčů',
-  actionFailed: 'Akci se nepodařilo dokončit.'
+  actionFailed: 'Akci se nepodařilo dokončit.',
+  payments: 'Platby',
+  paymentDescription: 'Koupě zlata přes PayPal nebo GoPay. Zlato se připíše až po potvrzení platby providerem.',
+  paymentsUnavailable: 'Platby zatím nejsou nakonfigurované.',
+  buyPackage: '{amount} Kč za {gold} zlata',
+  paymentCreated: 'Platba byla vytvořena. Pro dokončení pokračuj u providera.',
+  continuePayment: 'Pokračovat k platbě',
+  refreshPayments: 'Obnovit platby',
+  paymentStatusPending: 'Čeká na platbu',
+  paymentStatusPaid: 'Zaplaceno',
+  paymentStatusFailed: 'Selhalo',
+  paymentStatusCancelled: 'Zrušeno',
+  paypal: 'PayPal',
+  gopay: 'GoPay',
+  paymentProviderError: 'Platební provider požadavek nedokončil. Zkus to prosím později.',
+  invalidWebhook: 'Platební notifikaci se nepodařilo ověřit.'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, cs };

@@ -19,3 +19,4 @@ export * from './items.js';
 export * from './tavern.js';
 export * from './tournaments.js';
 export * from './i18n.js';
+export * from './payments.js';

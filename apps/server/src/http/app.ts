@@ -2,14 +2,19 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { isLocale, storyChapters } from '@krokommo/shared';
+import { isLocale, storyChapters, type CreatePaymentInput } from '@krokommo/shared';
 import type { Config } from '../config.js';
 import { HttpError } from '../errors.js';
 import type { GameService } from '../game/service.js';
+import { PaymentService } from '../payments/service.js';
 import { verifyToken } from '../security.js';
 
 interface AuthRequest extends Request {
   userId: string;
+}
+
+interface RawBodyRequest extends Request {
+  rawBody?: Buffer;
 }
 
 type AsyncHandler = (req: Request, res: Response) => Promise<unknown>;
@@ -20,11 +25,16 @@ function asyncRoute(handler: AsyncHandler) {
   };
 }
 
-export function createApp(service: GameService, config: Config, clientDistPath?: string) {
+export function createApp(service: GameService, config: Config, clientDistPath?: string, paymentService?: PaymentService) {
   const app = express();
   app.disable('x-powered-by');
   app.use(cors({ origin: config.clientUrl, credentials: true }));
-  app.use(express.json({ limit: '20kb' }));
+  app.use(express.json({
+    limit: '20kb',
+    verify: (req, _res, buffer) => {
+      (req as unknown as RawBodyRequest).rawBody = buffer;
+    }
+  }));
 
   const requireAuth = (req: Request, res: Response, next: NextFunction) => {
     const header = req.headers.authorization;
@@ -62,6 +72,13 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     }
   };
 
+  const requirePaymentService = (): PaymentService => {
+    if (!paymentService) {
+      throw new HttpError(503, 'paymentsUnavailable');
+    }
+    return paymentService;
+  };
+
   app.get('/api/admin/config', requireAdmin, asyncRoute(async (_req, res) => {
     res.json(await service.getAdminConfig());
   }));
@@ -71,9 +88,47 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     res.json(await service.getAdminConfig());
   }));
 
+  app.get('/api/admin/payments', requireAdmin, asyncRoute(async (_req, res) => {
+    res.json({ payments: await requirePaymentService().listAllPayments() });
+  }));
+
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
+
+  app.get('/api/payments/options', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await requirePaymentService().getOptions((req as AuthRequest).userId));
+  }));
+
+  app.get('/api/payments', requireAuth, asyncRoute(async (req, res) => {
+    res.json({ payments: await requirePaymentService().listPayments((req as AuthRequest).userId) });
+  }));
+
+  app.post('/api/payments', requireAuth, asyncRoute(async (req, res) => {
+    res.status(201).json(await requirePaymentService().createPayment(
+      (req as AuthRequest).userId,
+      (req.body ?? {}) as CreatePaymentInput
+    ));
+  }));
+
+  app.post('/api/payments/webhooks/paypal', asyncRoute(async (req, res) => {
+    const rawBody = (req as RawBodyRequest).rawBody;
+    if (!rawBody) {
+      throw new HttpError(400, 'invalidWebhook');
+    }
+    await requirePaymentService().handlePaypalWebhook(rawBody, req.headers);
+    res.json({ received: true });
+  }));
+
+  const handleGopayWebhook = asyncRoute(async (req, res) => {
+    const providerPaymentId = String(
+      req.query.paymentId ?? req.query.payment_id ?? req.query.id ?? req.body?.paymentId ?? req.body?.payment_id ?? req.body?.id ?? ''
+    );
+    await requirePaymentService().handleGopayNotification(providerPaymentId);
+    res.json({ received: true });
+  });
+  app.get('/api/payments/webhooks/gopay', handleGopayWebhook);
+  app.post('/api/payments/webhooks/gopay', handleGopayWebhook);
 
   app.get('/api/content/story', (req, res) => {
     const locale = isLocale(req.query.locale) ? req.query.locale : 'en';

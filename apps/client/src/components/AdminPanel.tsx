@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { ShopConfig, TranslationKey } from '@krokommo/shared';
+import type { PaymentRecord, PaymentStatus, ShopConfig, TranslationKey } from '@krokommo/shared';
 import { adminApi, api, ApiError, clearToken, getToken, saveToken } from '../api.js';
 import { useI18n } from '../i18n.js';
 
@@ -11,6 +11,13 @@ function parseItems(value: string): ShopConfig['items'] | null {
     return null;
   }
 }
+
+const paymentStatusKeys: Record<PaymentStatus, TranslationKey> = {
+  pending: 'paymentStatusPending',
+  paid: 'paymentStatusPaid',
+  failed: 'paymentStatusFailed',
+  cancelled: 'paymentStatusCancelled'
+};
 
 function getErrorKey(cause: unknown): TranslationKey {
   if (cause instanceof ApiError && cause.code === 'notAdmin') {
@@ -31,14 +38,16 @@ export function AdminPanel() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [config, setConfig] = useState<ShopConfig | null>(null);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [itemsText, setItemsText] = useState('');
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const loadConfig = async () => {
-    const result = await adminApi.getConfig();
+    const [result, paymentResult] = await Promise.all([adminApi.getConfig(), adminApi.getPayments()]);
     setConfig(result);
+    setPayments(paymentResult.payments);
     setItemsText(JSON.stringify(result.items, null, 2));
   };
 
@@ -134,6 +143,7 @@ export function AdminPanel() {
     clearToken();
     setToken(null);
     setConfig(null);
+    setPayments([]);
   };
 
   return (
@@ -169,6 +179,20 @@ export function AdminPanel() {
             <label>{t('itemsJson')}<textarea className="admin-json" value={itemsText} onChange={(event) => setItemsText(event.target.value)} rows={24} /></label>
             {notice && <p className="victory">{notice}</p>}
             {error && <p className="error">{t(error)}</p>}
+            {payments.length > 0 && (
+              <div>
+                <h2>{t('payments')}</h2>
+                <ul className="battle-list">
+                  {payments.slice(0, 10).map((payment) => (
+                    <li key={payment.id}>
+                      <strong>{t(payment.provider)}</strong>
+                      <span>{payment.amountCzk} CZK · +{payment.goldReward} {t('gold')}</span>
+                      <small>{t(paymentStatusKeys[payment.status])}</small>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {config && <p className="muted">{config.items.length} items</p>}
           </div>
         )}
