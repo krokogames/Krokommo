@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { getItemRubyPrice, type GameState, type TranslationKey } from '@krokommo/shared';
 import { api, ApiError } from '../api.js';
 import { useI18n } from '../i18n.js';
+import { InventoryManager } from './InventoryManager.js';
 
 interface ShopProps {
   state: GameState;
@@ -99,38 +100,7 @@ export function Shop({ state, onState, hidden = false }: ShopProps) {
         })}
       </div>
 
-      <h2>{t('inventory')}</h2>
-      {state.inventory.length === 0 ? (
-        <p className="muted">{t('noInventory')}</p>
-      ) : (
-        <ul className="inventory-list">
-          {state.inventory.map((inventoryItem) => {
-            const item = state.items.find((candidate) => candidate.id === inventoryItem.itemId);
-            if (!item) {
-              return null;
-            }
-            return (
-              <li key={inventoryItem.id} className={inventoryItem.equipped ? 'inventory-item equipped' : 'inventory-item'}>
-                <span className="item-icon small" aria-hidden="true">{item.icon}</span>
-                <div>
-                  <strong>{item.name[locale]}</strong>
-                  <small>{t(item.slot)} · {inventoryItem.equipped ? t('equipped') : t('owned')}</small>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void run(
-                    () => inventoryItem.equipped ? api.unequipItem(inventoryItem.id) : api.equipItem(inventoryItem.id),
-                    inventoryItem.equipped ? 'itemUnequipped' : 'itemEquipped'
-                  )}
-                >
-                  {inventoryItem.equipped ? t('unequip') : t('equip')}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <InventoryManager state={state} onState={onState} />
     </section>
   );
 }

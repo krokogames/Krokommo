@@ -330,7 +330,11 @@ const en = {
   menuAdventure: 'Adventure',
   menuProgress: 'Progress',
   menuGuild: 'Guild',
-  menuShop: 'Shop & market'
+  menuShop: 'Shop & market',
+  equipmentSlots: 'Equipment slots',
+  emptySlot: 'Empty',
+  dragInventoryHint: 'Drag items onto the matching equipment slot, or drag equipped items back here.',
+  invalidEquipmentSlot: 'This item does not fit the selected equipment slot.'
 };
 
 export type TranslationKey = keyof typeof en;
@@ -665,7 +669,11 @@ const cs: Record<TranslationKey, string> = {
   menuAdventure: 'Dobrodružství',
   menuProgress: 'Postup',
   menuGuild: 'Gilda',
-  menuShop: 'Obchod a trh'
+  menuShop: 'Obchod a trh',
+  equipmentSlots: 'Equip sloty',
+  emptySlot: 'Prázdné',
+  dragInventoryHint: 'Přetáhni předměty na odpovídající equip slot nebo vybavené předměty vrať sem.',
+  invalidEquipmentSlot: 'Tento předmět nepasuje do vybraného equip slotu.'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, cs };
