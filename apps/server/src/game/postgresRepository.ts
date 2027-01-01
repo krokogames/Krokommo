@@ -44,6 +44,7 @@ interface PlayerRow {
   attack: number;
   defense: number;
   guild_id: string | null;
+  guild_contribution: number;
   story_chapter_index: number;
   boss_wins: Player['bossWins'];
   pvp_wins: number;
@@ -52,6 +53,9 @@ interface PlayerRow {
   dungeon_runs: Player['dungeonRuns'];
   pets: Player['pets'];
   season: Player['season'];
+  world_event: Player['worldEvent'];
+  energy: Player['energy'];
+  title_id: Player['titleId'];
   training: Player['training'];
   tavern_quests: Player['tavernQuests'];
   missions: Player['missions'];
@@ -68,6 +72,7 @@ interface PlayerSummaryRow {
   pvp_losses: number;
   honor: number;
   season: Player['season'];
+  world_event: Player['worldEvent'];
 }
 
 interface GuildRow {
@@ -78,6 +83,8 @@ interface GuildRow {
   owner_user_id: string;
   wars_won: number;
   wars_lost: number;
+  treasury_gold: number;
+  treasury_level: number;
   guild_boss: Guild['guildBoss'];
   created_at: Date;
 }
@@ -133,6 +140,7 @@ interface InventoryRow {
   id: string;
   player_id: string;
   item_id: string;
+  rune_id: string | null;
   equipped: boolean;
   market_listed: boolean;
   acquired_at: Date;
@@ -166,6 +174,7 @@ function toPlayer(row: PlayerRow): Player {
     attack: row.attack,
     defense: row.defense,
     guildId: row.guild_id,
+    guildContribution: row.guild_contribution,
     storyChapterIndex: row.story_chapter_index,
     bossWins: row.boss_wins,
     pvpWins: row.pvp_wins,
@@ -174,6 +183,9 @@ function toPlayer(row: PlayerRow): Player {
     dungeonRuns: row.dungeon_runs,
     pets: row.pets,
     season: row.season,
+    worldEvent: row.world_event,
+    energy: row.energy,
+    titleId: row.title_id,
     training: row.training,
     tavernQuests: row.tavern_quests,
     missions: row.missions,
@@ -193,7 +205,10 @@ function toPlayerSummary(row: PlayerSummaryRow): PlayerSummary {
     honor: row.honor,
     seasonId: row.season?.id ?? null,
     seasonWins: row.season?.wins ?? 0,
-    seasonHonor: row.season?.honor ?? 0
+    seasonHonor: row.season?.honor ?? 0,
+    worldEventId: row.world_event?.eventId ?? null,
+    worldEventDamage: row.world_event?.damage ?? 0,
+    worldEventClaimed: row.world_event?.claimed ?? false
   };
 }
 
@@ -206,6 +221,8 @@ function toGuild(row: GuildRow): Guild {
     ownerUserId: row.owner_user_id,
     warsWon: row.wars_won,
     warsLost: row.wars_lost,
+    treasuryGold: row.treasury_gold,
+    treasuryLevel: row.treasury_level,
     guildBoss: row.guild_boss,
     createdAt: row.created_at.toISOString()
   };
@@ -261,6 +278,7 @@ function toInventoryItem(row: InventoryRow): InventoryItem {
     id: row.id,
     playerId: row.player_id,
     itemId: row.item_id,
+    runeId: row.rune_id,
     equipped: row.equipped,
     marketListed: row.market_listed,
     acquiredAt: row.acquired_at.toISOString()
@@ -316,8 +334,8 @@ export class PostgresRepository implements GameRepository {
       );
       await client.query(
         `INSERT INTO players
-          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, boss_wins, pvp_wins, pvp_losses, daily, dungeon_runs, pets, season, training, tavern_quests, missions, shop_rotation, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)`,
+          (id, user_id, name, level, xp, gold, honor, health, max_health, attack, defense, guild_id, story_chapter_index, boss_wins, pvp_wins, pvp_losses, daily, dungeon_runs, pets, season, training, tavern_quests, missions, shop_rotation, created_at, guild_contribution, world_event, energy, title_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)`,
         [
           player.id,
           player.userId,
@@ -343,7 +361,11 @@ export class PostgresRepository implements GameRepository {
           JSON.stringify(player.tavernQuests),
           JSON.stringify(player.missions),
           player.shopRotation,
-          player.createdAt
+          player.createdAt,
+          player.guildContribution,
+          JSON.stringify(player.worldEvent),
+          JSON.stringify(player.energy),
+          player.titleId
         ]
       );
       return { user: this.toSafeUser(user), player };
@@ -379,7 +401,7 @@ export class PostgresRepository implements GameRepository {
 
   async listPlayers(): Promise<PlayerSummary[]> {
     const result = await this.pool.query<PlayerSummaryRow>(
-      'SELECT id, name, level, guild_id, pvp_wins, pvp_losses, honor, season FROM players ORDER BY name ASC'
+      'SELECT id, name, level, guild_id, pvp_wins, pvp_losses, honor, season, world_event FROM players ORDER BY name ASC'
     );
     return result.rows.map(toPlayerSummary);
   }
@@ -397,10 +419,10 @@ export class PostgresRepository implements GameRepository {
       await this.updatePlayer(client, player);
       for (const item of items) {
         await client.query(
-          `INSERT INTO inventory_items (id, player_id, item_id, equipped, market_listed, acquired_at)
-           VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT (id) DO UPDATE SET item_id = EXCLUDED.item_id, equipped = EXCLUDED.equipped, market_listed = EXCLUDED.market_listed`,
-          [item.id, item.playerId, item.itemId, item.equipped, item.marketListed, item.acquiredAt]
+          `INSERT INTO inventory_items (id, player_id, item_id, rune_id, equipped, market_listed, acquired_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (id) DO UPDATE SET item_id = EXCLUDED.item_id, rune_id = EXCLUDED.rune_id, equipped = EXCLUDED.equipped, market_listed = EXCLUDED.market_listed`,
+          [item.id, item.playerId, item.itemId, item.runeId, item.equipped, item.marketListed, item.acquiredAt]
         );
       }
     });
@@ -424,6 +446,8 @@ export class PostgresRepository implements GameRepository {
         ownerUserId: input.ownerUserId,
         warsWon: 0,
         warsLost: 0,
+        treasuryGold: 0,
+        treasuryLevel: 0,
         guildBoss: null,
         createdAt: new Date().toISOString()
       };
@@ -450,8 +474,8 @@ export class PostgresRepository implements GameRepository {
 
   async saveGuild(guild: Guild): Promise<void> {
     await this.pool.query(
-      'UPDATE guilds SET wars_won = $2, wars_lost = $3, guild_boss = $4 WHERE id = $1',
-      [guild.id, guild.warsWon, guild.warsLost, JSON.stringify(guild.guildBoss)]
+      'UPDATE guilds SET wars_won = $2, wars_lost = $3, treasury_gold = $4, treasury_level = $5, guild_boss = $6 WHERE id = $1',
+      [guild.id, guild.warsWon, guild.warsLost, guild.treasuryGold, guild.treasuryLevel, JSON.stringify(guild.guildBoss)]
     );
   }
 
@@ -567,9 +591,9 @@ export class PostgresRepository implements GameRepository {
       await this.updatePlayer(client, buyer);
       await client.query('DELETE FROM inventory_items WHERE id = $1 AND player_id = $2', [listing.inventoryItemId, seller.id]);
       await client.query(
-        `INSERT INTO inventory_items (id, player_id, item_id, equipped, market_listed, acquired_at)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [buyerItem.id, buyerItem.playerId, buyerItem.itemId, buyerItem.equipped, buyerItem.marketListed, buyerItem.acquiredAt]
+        `INSERT INTO inventory_items (id, player_id, item_id, rune_id, equipped, market_listed, acquired_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [buyerItem.id, buyerItem.playerId, buyerItem.itemId, buyerItem.runeId, buyerItem.equipped, buyerItem.marketListed, buyerItem.acquiredAt]
       );
     });
   }
@@ -675,7 +699,11 @@ export class PostgresRepository implements GameRepository {
         shop_rotation = $19,
         dungeon_runs = $20,
         pets = $21,
-        season = $22
+        season = $22,
+        guild_contribution = $23,
+        world_event = $24,
+        energy = $25,
+        title_id = $26
        WHERE id = $1`,
       [
         player.id,
@@ -699,7 +727,11 @@ export class PostgresRepository implements GameRepository {
         player.shopRotation,
         JSON.stringify(player.dungeonRuns),
         JSON.stringify(player.pets),
-        JSON.stringify(player.season)
+        JSON.stringify(player.season),
+        player.guildContribution,
+        JSON.stringify(player.worldEvent),
+        JSON.stringify(player.energy),
+        player.titleId
       ]
     );
   }

@@ -26,7 +26,7 @@ export function PvpPanel({ state, onState, hidden = false }: PvpPanelProps) {
       setNotice(t(won ? 'victory' : 'defeat'));
     } catch (cause) {
       const code = cause instanceof ApiError ? cause.code : 'errorGeneric';
-      const known = ['invalidInput', 'trainingBlocksActions', 'arenaDisabled'] as TranslationKey[];
+      const known = ['invalidInput', 'trainingBlocksActions', 'arenaDisabled', 'notEnoughEnergy'] as TranslationKey[];
       setError(known.includes(code as TranslationKey) ? code as TranslationKey : 'errorGeneric');
       setShowError(true);
       setNotice(null);
@@ -43,6 +43,7 @@ export function PvpPanel({ state, onState, hidden = false }: PvpPanelProps) {
       <div className="shop-heading">
         <h2>{t('pvp')}</h2>
       </div>
+      <p className="muted">{t('energyDescription')}</p>
       {notice && <div className="notice">{notice}</div>}
       {showError && <div className="error-banner">{t(error)}</div>}
       {opponents.length === 0 ? (

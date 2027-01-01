@@ -57,6 +57,7 @@ describe('achievements, market and guild wars', () => {
       id: 'seller-rusty-sword',
       playerId: sellerPlayer.id,
       itemId: 'rusty-sword',
+      runeId: null,
       equipped: false,
       marketListed: false,
       acquiredAt: new Date().toISOString()

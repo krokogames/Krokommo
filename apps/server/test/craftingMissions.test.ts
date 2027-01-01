@@ -45,6 +45,7 @@ describe('crafting and missions', () => {
       id: 'inventory-rusty-sword',
       playerId: player.id,
       itemId: 'rusty-sword',
+      runeId: null,
       equipped: false,
       marketListed: false,
       acquiredAt: now.toISOString()

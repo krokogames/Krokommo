@@ -48,7 +48,8 @@ export function DungeonPanel({ state, onState, hidden = false }: DungeonPanelPro
         'dungeonRewardPending',
         'dungeonNotStarted',
         'dungeonNotFinished',
-        'dungeonFailed'
+        'dungeonFailed',
+        'notEnoughEnergy'
       ] as TranslationKey[];
       setError(known.includes(code as TranslationKey) ? code as TranslationKey : 'errorGeneric');
       setShowError(true);
@@ -65,6 +66,7 @@ export function DungeonPanel({ state, onState, hidden = false }: DungeonPanelPro
       <div className="shop-heading">
         <h2>{t('dungeons')}</h2>
       </div>
+      <p className="muted">{t('energyDescription')}</p>
       {notice && <div className="notice">{notice}</div>}
       {showError && <div className="error-banner">{t(error)}</div>}
       <div className="quest-grid">
