@@ -42,35 +42,77 @@ interface GameScreenProps {
 
 type ConnectionState = 'connecting' | 'online' | 'disconnected';
 type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'pvp' | 'bosses' | 'dungeons' | 'guildBosses' | 'worldEvents' | 'seasons' | 'leaderboard' | 'daily' | 'pets' | 'runes' | 'titles' | 'treasury' | 'shop' | 'payments' | 'guild' | 'guildChat' | 'battles' | 'chat';
+type GameMenuGroup = 'overview' | 'adventure' | 'progress' | 'guild' | 'shop';
 
-const gameSections: { id: GameSection; label: TranslationKey }[] = [
-  { id: 'character', label: 'character' },
-  { id: 'story', label: 'story' },
-  { id: 'training', label: 'trainingTavern' },
-  { id: 'tournaments', label: 'tournaments' },
-  { id: 'crafting', label: 'crafting' },
-  { id: 'missions', label: 'missions' },
-  { id: 'achievements', label: 'achievements' },
-  { id: 'market', label: 'market' },
-  { id: 'guildWars', label: 'guildWars' },
-  { id: 'pvp', label: 'pvp' },
-  { id: 'bosses', label: 'bossArena' },
-  { id: 'dungeons', label: 'dungeons' },
-  { id: 'guildBosses', label: 'guildBosses' },
-  { id: 'worldEvents', label: 'worldEvents' },
-  { id: 'seasons', label: 'arenaSeasons' },
-  { id: 'leaderboard', label: 'leaderboard' },
-  { id: 'daily', label: 'dailyMissions' },
-  { id: 'pets', label: 'pets' },
-  { id: 'runes', label: 'runes' },
-  { id: 'titles', label: 'titles' },
-  { id: 'treasury', label: 'guildTreasury' },
-  { id: 'shop', label: 'shopInventory' },
-  { id: 'payments', label: 'payments' },
-  { id: 'guild', label: 'guild' },
-  { id: 'guildChat', label: 'guildChat' },
-  { id: 'battles', label: 'recentBattles' },
-  { id: 'chat', label: 'chat' }
+interface GameMenuSection {
+  id: GameSection;
+  label: TranslationKey;
+}
+
+interface GameMenuGroupDefinition {
+  id: GameMenuGroup;
+  label: TranslationKey;
+  sections: GameMenuSection[];
+}
+
+const gameMenuGroups: GameMenuGroupDefinition[] = [
+  {
+    id: 'overview',
+    label: 'menuOverview',
+    sections: [
+      { id: 'character', label: 'character' },
+      { id: 'story', label: 'story' },
+      { id: 'daily', label: 'dailyMissions' },
+      { id: 'battles', label: 'recentBattles' },
+      { id: 'chat', label: 'chat' }
+    ]
+  },
+  {
+    id: 'adventure',
+    label: 'menuAdventure',
+    sections: [
+      { id: 'training', label: 'trainingTavern' },
+      { id: 'tournaments', label: 'tournaments' },
+      { id: 'pvp', label: 'pvp' },
+      { id: 'bosses', label: 'bossArena' },
+      { id: 'dungeons', label: 'dungeons' },
+      { id: 'guildBosses', label: 'guildBosses' },
+      { id: 'worldEvents', label: 'worldEvents' },
+      { id: 'seasons', label: 'arenaSeasons' },
+      { id: 'leaderboard', label: 'leaderboard' }
+    ]
+  },
+  {
+    id: 'progress',
+    label: 'menuProgress',
+    sections: [
+      { id: 'crafting', label: 'crafting' },
+      { id: 'missions', label: 'missions' },
+      { id: 'achievements', label: 'achievements' },
+      { id: 'pets', label: 'pets' },
+      { id: 'runes', label: 'runes' },
+      { id: 'titles', label: 'titles' }
+    ]
+  },
+  {
+    id: 'guild',
+    label: 'menuGuild',
+    sections: [
+      { id: 'guild', label: 'guild' },
+      { id: 'guildWars', label: 'guildWars' },
+      { id: 'guildChat', label: 'guildChat' },
+      { id: 'treasury', label: 'guildTreasury' }
+    ]
+  },
+  {
+    id: 'shop',
+    label: 'menuShop',
+    sections: [
+      { id: 'shop', label: 'shopInventory' },
+      { id: 'payments', label: 'payments' },
+      { id: 'market', label: 'market' }
+    ]
+  }
 ];
 
 export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
@@ -85,6 +127,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
   const [guildTag, setGuildTag] = useState('');
   const [guildDescription, setGuildDescription] = useState('');
   const [activeSection, setActiveSection] = useState<GameSection>('character');
+  const [openGroup, setOpenGroup] = useState<GameMenuGroup | null>('overview');
 
   useEffect(() => {
     const client = io({ auth: { token: getToken() } });
@@ -183,11 +226,19 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
   return (
     <div className="game-shell">
       <header className="topbar">
-        <div>
-          <p className="eyebrow">AURELIA ARENA</p>
-          <h1>{t('appTitle')}</h1>
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">♛</span>
+          <div>
+            <p className="eyebrow">AURELIA ARENA</p>
+            <h1>{t('appTitle')}</h1>
+          </div>
         </div>
         <div className="topbar-actions">
+          <div className="topbar-player" aria-label={t('playerStats')}>
+            <span className="player-chip">{t('level')} {player.level}</span>
+            <span className="player-chip">{player.gold} {t('gold')}</span>
+            <span className="player-chip">{player.rubies} {t('rubies')}</span>
+          </div>
           <span className={`connection ${connection}`}>{t(connection)}</span>
           <div className="language-switch">
             <button type="button" className={locale === 'en' ? 'active' : ''} onClick={() => setLocale('en')}>EN</button>
@@ -202,17 +253,43 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
 
       <div className="game-layout">
         <nav className="game-menu" aria-label={t('gameMenu')}>
-          {gameSections.map((section) => (
-            <button
-              key={section.id}
-              type="button"
-              className={activeSection === section.id ? 'active' : undefined}
-              aria-pressed={activeSection === section.id}
-              onClick={() => setActiveSection(section.id)}
-            >
-              {t(section.label)}
-            </button>
-          ))}
+          <div className="menu-groups">
+            {gameMenuGroups.map((group) => {
+              const isOpen = openGroup === group.id;
+              return (
+                <section className={`menu-group${isOpen ? ' open' : ''}`} key={group.id}>
+                  <button
+                    type="button"
+                    className="menu-group-toggle"
+                    aria-expanded={isOpen}
+                    aria-controls={`menu-group-${group.id}`}
+                    onClick={() => setOpenGroup(isOpen ? null : group.id)}
+                  >
+                    <span>{t(group.label)}</span>
+                    <span className="menu-group-chevron" aria-hidden="true">{isOpen ? '−' : '+'}</span>
+                  </button>
+                  {isOpen && (
+                    <div className="menu-group-items" id={`menu-group-${group.id}`}>
+                      {group.sections.map((section) => (
+                        <button
+                          key={section.id}
+                          type="button"
+                          className={activeSection === section.id ? 'active' : undefined}
+                          aria-pressed={activeSection === section.id}
+                          onClick={() => {
+                            setActiveSection(section.id);
+                            setOpenGroup(group.id);
+                          }}
+                        >
+                          {t(section.label)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
         </nav>
 
         <main className="game-grid">
