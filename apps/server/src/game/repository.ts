@@ -6,6 +6,7 @@ import type {
   Locale,
   MarketListing,
   PaymentRecord,
+  PaymentSettings,
   Player,
   PlayerSummary,
   ShopConfig,
@@ -68,4 +69,6 @@ export interface GameRepository {
   listPayments(limit?: number): Promise<PaymentRecord[]>;
   updatePaymentStatus(paymentId: string, providerPaymentId: string, status: 'failed' | 'cancelled'): Promise<PaymentRecord | null>;
   completePayment(paymentId: string, providerPaymentId: string): Promise<{ payment: PaymentRecord; player: Player } | null>;
+  getPaymentSettings(): Promise<PaymentSettings | null>;
+  savePaymentSettings(settings: PaymentSettings): Promise<void>;
 }

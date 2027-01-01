@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { PaymentRecord, PaymentStatus, ShopConfig, TranslationKey } from '@krokommo/shared';
+import type { AdminPaymentSettings, PaymentRecord, PaymentStatus, ShopConfig, TranslationKey } from '@krokommo/shared';
 import { adminApi, api, ApiError, clearToken, getToken, saveToken } from '../api.js';
 import { useI18n } from '../i18n.js';
 
@@ -19,6 +19,12 @@ const paymentStatusKeys: Record<PaymentStatus, TranslationKey> = {
   cancelled: 'paymentStatusCancelled'
 };
 
+const paymentPackageKeys: Record<string, TranslationKey> = {
+  starter: 'paymentPackageStarter',
+  warrior: 'paymentPackageWarrior',
+  champion: 'paymentPackageChampion'
+};
+
 function getErrorKey(cause: unknown): TranslationKey {
   if (cause instanceof ApiError && cause.code === 'notAdmin') {
     return 'notAdmin';
@@ -28,6 +34,12 @@ function getErrorKey(cause: unknown): TranslationKey {
   }
   if (cause instanceof ApiError && cause.code === 'invalidInput') {
     return 'invalidInput';
+  }
+  if (cause instanceof ApiError && cause.code === 'paymentProviderNotConfigured') {
+    return 'paymentProviderNotConfigured';
+  }
+  if (cause instanceof ApiError && cause.code === 'paymentsUnavailable') {
+    return 'paymentsUnavailable';
   }
   return 'errorGeneric';
 }
@@ -39,15 +51,21 @@ export function AdminPanel() {
   const [password, setPassword] = useState('');
   const [config, setConfig] = useState<ShopConfig | null>(null);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [paymentSettings, setPaymentSettings] = useState<AdminPaymentSettings | null>(null);
   const [itemsText, setItemsText] = useState('');
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const loadConfig = async () => {
-    const [result, paymentResult] = await Promise.all([adminApi.getConfig(), adminApi.getPayments()]);
+    const [result, paymentResult, paymentSettingsResult] = await Promise.all([
+      adminApi.getConfig(),
+      adminApi.getPayments(),
+      adminApi.getPaymentSettings()
+    ]);
     setConfig(result);
     setPayments(paymentResult.payments);
+    setPaymentSettings(paymentSettingsResult);
     setItemsText(JSON.stringify(result.items, null, 2));
   };
 
@@ -118,6 +136,44 @@ export function AdminPanel() {
     }
   };
 
+  const updatePaymentProvider = (provider: 'paypal' | 'gopay', enabled: boolean) => {
+    setPaymentSettings((current) => current ? {
+      ...current,
+      settings: {
+        ...current.settings,
+        providers: { ...current.settings.providers, [provider]: enabled }
+      }
+    } : current);
+  };
+
+  const updatePackageReward = (packageId: string, goldReward: number) => {
+    setPaymentSettings((current) => current ? {
+      ...current,
+      settings: {
+        ...current.settings,
+        packages: current.settings.packages.map((item) => item.id === packageId ? { ...item, goldReward } : item)
+      }
+    } : current);
+  };
+
+  const savePaymentSettings = async () => {
+    if (!paymentSettings) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await adminApi.savePaymentSettings(paymentSettings.settings);
+      setPaymentSettings(result);
+      setNotice(t('paymentSettingsSaved'));
+    } catch (cause) {
+      setError(getErrorKey(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const addItem = () => {
     const items = parseItems(itemsText);
     if (!items) {
@@ -144,6 +200,7 @@ export function AdminPanel() {
     setToken(null);
     setConfig(null);
     setPayments([]);
+    setPaymentSettings(null);
   };
 
   return (
@@ -177,6 +234,44 @@ export function AdminPanel() {
               <label className="checkbox-label"><input type="checkbox" checked={config?.registrationEnabled ?? true} onChange={(event) => updateConfig('registrationEnabled', event.target.checked)} />{t('registrationEnabled')}</label>
             </div>
             <label>{t('itemsJson')}<textarea className="admin-json" value={itemsText} onChange={(event) => setItemsText(event.target.value)} rows={24} /></label>
+            {paymentSettings && (
+              <div>
+                <h2>{t('paymentSettings')}</h2>
+                <div className="admin-settings">
+                  {(['paypal', 'gopay'] as const).map((provider) => {
+                    const configured = paymentSettings.configuredProviders.includes(provider);
+                    return (
+                      <label className="checkbox-label" key={provider}>
+                        <input
+                          type="checkbox"
+                          checked={paymentSettings.settings.providers[provider]}
+                          disabled={busy || (!configured && !paymentSettings.settings.providers[provider])}
+                          onChange={(event) => updatePaymentProvider(provider, event.target.checked)}
+                        />
+                        {t(provider)}
+                        {!configured && <small> — {t('paymentProviderNotConfigured')}</small>}
+                      </label>
+                    );
+                  })}
+                  {paymentSettings.settings.packages.map((paymentPackage) => (
+                    <label key={paymentPackage.id}>
+                      {t(paymentPackageKeys[paymentPackage.id] ?? 'payments')} · {paymentPackage.amountCzk} CZK · {t('rewardGold')}
+                      <input
+                        type="number"
+                        min={0}
+                        max={1000000}
+                        step={1}
+                        value={paymentPackage.goldReward}
+                        onChange={(event) => updatePackageReward(paymentPackage.id, Number(event.target.value))}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <button type="button" onClick={() => void savePaymentSettings()} disabled={busy}>
+                  {t('savePaymentSettings')}
+                </button>
+              </div>
+            )}
             {notice && <p className="victory">{notice}</p>}
             {error && <p className="error">{t(error)}</p>}
             {payments.length > 0 && (

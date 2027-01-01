@@ -55,12 +55,14 @@ Platební modul je ve výchozím stavu vypnutý. Pro jeho zapnutí vytvoř aplik
 V Render dashboardu web service nastav tyto environment variables:
 
 - `PUBLIC_URL=https://krokommo.onrender.com`
-- `PAYPAL_ENABLED=true`, `PAYPAL_ENV=sandbox` pro testování nebo `live` pro ostrý provoz
+- `PAYPAL_ENV=sandbox` pro testování nebo `live` pro ostrý provoz; `PAYPAL_ENABLED=true` zapne provider automaticky při startu
 - `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` a `PAYPAL_WEBHOOK_ID` z PayPal aplikace
-- `GOPAY_ENABLED=true`, `GOPAY_ENV=test` pro testování nebo `production` pro ostrý provoz
+- `GOPAY_ENV=test` pro testování nebo `production` pro ostrý provoz; `GOPAY_ENABLED=true` zapne provider automaticky při startu
 - `GOPAY_CLIENT_ID`, `GOPAY_CLIENT_SECRET` a `GOPAY_GO_ID` z GoPay účtu
 
 Volitelně lze nastavit `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL`, `GOPAY_RETURN_URL` a `GOPAY_NOTIFY_URL`. Výchozí návratové URL směřují na herní klienta.
+
+V admin panelu na `/admin` lze po aplikaci migrace zapnout nebo vypnout již nakonfigurované providery a upravit odměny balíčků. `PAYPAL_ENABLED` a `GOPAY_ENABLED` nastavují výchozí stav při prvním spuštění; pozdější změny v admin panelu se ukládají do databáze. Credentials, webhook URL a sandbox/produkční režim se v admin panelu nemění. Změna odměny balíčku neovlivní platby, které už byly vytvořeny.
 
 Pro PayPal nastav webhook `https://krokommo.onrender.com/api/payments/webhooks/paypal` a událost `PAYMENT.CAPTURE.COMPLETED`. Pro GoPay nastav notification URL `https://krokommo.onrender.com/api/payments/webhooks/gopay`. Webhook URL musí být veřejná HTTPS adresa nasazené služby; z vývojového sandboxu se žádný tunnel nevytváří.
 

@@ -6,6 +6,7 @@ import type {
   InventoryItem,
   MarketListing,
   PaymentRecord,
+  PaymentSettings,
   Player,
   PlayerSummary,
   ShopConfig,
@@ -48,6 +49,7 @@ export class InMemoryRepository implements GameRepository {
   private readonly chatMessages = new Map<string, ChatMessage>();
   private readonly payments = new Map<string, PaymentRecord>();
   private shopConfig: ShopConfig | null = null;
+  private paymentSettings: PaymentSettings | null = null;
 
   async createAccount(input: CreateAccountInput): Promise<{ user: User; player: Player }> {
     const existing = [...this.users.values()].find(
@@ -330,5 +332,13 @@ export class InMemoryRepository implements GameRepository {
     this.payments.set(paymentId, updatedPayment);
     this.players.set(player.id, updatedPlayer);
     return { payment: clone(updatedPayment), player: clone(updatedPlayer) };
+  }
+
+  async getPaymentSettings(): Promise<PaymentSettings | null> {
+    return this.paymentSettings ? clone(this.paymentSettings) : null;
+  }
+
+  async savePaymentSettings(settings: PaymentSettings): Promise<void> {
+    this.paymentSettings = clone(settings);
   }
 }
