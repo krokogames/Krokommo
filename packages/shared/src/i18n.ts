@@ -325,7 +325,12 @@ const en = {
   skipQuest: 'Skip quest',
   questSkipped: 'Quest will finish now. Complete it to claim rewards.',
   needRubies: 'Not enough rubies.',
-  buyRubyPackage: '{amount} CZK for {rubies} rubies'
+  buyRubyPackage: '{amount} CZK for {rubies} rubies',
+  menuOverview: 'Overview',
+  menuAdventure: 'Adventure',
+  menuProgress: 'Progress',
+  menuGuild: 'Guild',
+  menuShop: 'Shop & market'
 };
 
 export type TranslationKey = keyof typeof en;
@@ -655,7 +660,12 @@ const cs: Record<TranslationKey, string> = {
   skipQuest: 'Přeskočit úkol',
   questSkipped: 'Úkol bude hned hotový. Dokonči ho pro odměnu.',
   needRubies: 'Nemáš dost rubínů.',
-  buyRubyPackage: '{amount} Kč za {rubies} rubínů'
+  buyRubyPackage: '{amount} Kč za {rubies} rubínů',
+  menuOverview: 'Přehled',
+  menuAdventure: 'Dobrodružství',
+  menuProgress: 'Postup',
+  menuGuild: 'Gilda',
+  menuShop: 'Obchod a trh'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, cs };
