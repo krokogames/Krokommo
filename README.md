@@ -15,6 +15,7 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Registration and login with scrypt password hashing and JWT sessions
 - Player statistics, training, PvE arena battles and PvP-ready battle records
 - Gold, XP, honor, levels and stat upgrades
+- Premium rubies with verified PayPal/GoPay packages, ruby-priced shop items, and ruby-powered training/tavern timer skips
 - Guild creation
 - Timed dungeon expeditions with boss fights and item loot
 - Weekly arena seasons with PvP statistics, leaderboards and top-three rewards
@@ -93,11 +94,13 @@ Open http://localhost:8080. Compose starts PostgreSQL, the API server and the ng
 | GET | `/api/game/state` | Load player state |
 | POST | `/api/game/training/start` | Start one-hour training |
 | POST | `/api/game/training/claim` | Claim training rewards |
+| POST | `/api/game/training/skip` | Finish active training early for rubies |
 | POST | `/api/game/tavern/quests/:id/start` | Start a timed tavern quest |
 | POST | `/api/game/tavern/quests/:id/complete` | Complete a finished tavern quest |
+| POST | `/api/game/tavern/quests/:id/skip` | Finish an active tavern quest early for rubies |
 | POST | `/api/game/fight` | Fight an arena opponent or player |
 | POST | `/api/game/upgrades` | Upgrade a stat |
-| POST | `/api/game/shop/buy` | Buy an item |
+| POST | `/api/game/shop/buy` | Buy an item with gold or rubies (`currency` in the body) |
 | POST | `/api/game/inventory/:id/equip` | Equip an item |
 | POST | `/api/game/inventory/:id/unequip` | Unequip an item |
 | POST | `/api/game/guilds` | Create a guild |

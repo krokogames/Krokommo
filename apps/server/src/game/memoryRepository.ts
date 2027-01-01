@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { getPaymentReward } from '@krokommo/shared';
 import type {
   BattleRecord,
   ChatMessage,
@@ -130,6 +131,21 @@ export class InMemoryRepository implements GameRepository {
     for (const item of items) {
       this.inventory.set(item.id, clone(item));
     }
+  }
+
+  async savePlayerWithRubySpend(player: Player, rubyCost: number, items: InventoryItem[] = []): Promise<boolean> {
+    if (!Number.isInteger(rubyCost) || rubyCost < 0) {
+      return false;
+    }
+    const current = this.players.get(player.id);
+    if (!current || current.rubies < rubyCost || player.rubies !== current.rubies - rubyCost) {
+      return false;
+    }
+    this.players.set(player.id, clone(player));
+    for (const item of items) {
+      this.inventory.set(item.id, clone(item));
+    }
+    return true;
   }
 
   async listInventory(playerId: string): Promise<InventoryItem[]> {
@@ -328,7 +344,10 @@ export class InMemoryRepository implements GameRepository {
     }
     const paidAt = new Date().toISOString();
     const updatedPayment: PaymentRecord = { ...payment, status: 'paid', paidAt, updatedAt: paidAt };
-    const updatedPlayer: Player = { ...player, gold: player.gold + payment.goldReward };
+    const reward = getPaymentReward(payment);
+    const updatedPlayer: Player = reward.currency === 'rubies'
+      ? { ...player, rubies: player.rubies + reward.amount }
+      : { ...player, gold: player.gold + reward.amount };
     this.payments.set(paymentId, updatedPayment);
     this.players.set(player.id, updatedPlayer);
     return { payment: clone(updatedPayment), player: clone(updatedPlayer) };

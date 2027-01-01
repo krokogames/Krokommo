@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GameState, TranslationKey } from '@krokommo/shared';
+import { getItemRubyPrice, type GameState, type TranslationKey } from '@krokommo/shared';
 import { api, ApiError } from '../api.js';
 import { useI18n } from '../i18n.js';
 
@@ -28,7 +28,7 @@ export function Shop({ state, onState, hidden = false }: ShopProps) {
       setNotice(t(message));
     } catch (cause) {
       const code = cause instanceof ApiError ? cause.code : 'errorGeneric';
-      setError(code === 'alreadyOwned' || code === 'needGold' || code === 'invalidInput' || code === 'itemNotInShop' ? code : 'errorGeneric');
+      setError(code === 'alreadyOwned' || code === 'needGold' || code === 'needRubies' || code === 'invalidInput' || code === 'itemNotInShop' ? code : 'errorGeneric');
       setShowError(true);
       setNotice(null);
     } finally {
@@ -41,6 +41,7 @@ export function Shop({ state, onState, hidden = false }: ShopProps) {
       <div className="shop-heading">
         <h2>{t('shop')}</h2>
         <span className="gold-balance">{state.player.gold} {t('gold')}</span>
+        <span className="gold-balance">{state.player.rubies} {t('rubies')}</span>
       </div>
       {state.player.shopRotation && (
         <p className="muted">
@@ -53,6 +54,7 @@ export function Shop({ state, onState, hidden = false }: ShopProps) {
       <div className="shop-grid">
         {visibleItems.map((item) => {
           const owned = state.inventory.find((inventoryItem) => inventoryItem.itemId === item.id);
+          const rubyPrice = getItemRubyPrice(item);
           return (
             <article key={item.id} className={`item-card rarity-${item.rarity}`}>
               <div className="item-icon" aria-hidden="true">{item.icon}</div>
@@ -62,7 +64,7 @@ export function Shop({ state, onState, hidden = false }: ShopProps) {
                   <span className={`rarity-badge rarity-${item.rarity}`}>{t(item.rarity)}</span>
                 </div>
                 <p className="muted">{item.description[locale]}</p>
-                <p className="item-meta">{t(item.slot)} · {t('price')}: {item.price} {t('gold')}</p>
+                <p className="item-meta">{t(item.slot)} · {t('price')}: {item.price} {t('gold')} · {rubyPrice} {t('rubies')}</p>
                 <div className="item-bonuses">
                   {item.attackBonus > 0 && <span>+{item.attackBonus} {t('attackBonus')}</span>}
                   {item.defenseBonus > 0 && <span>+{item.defenseBonus} {t('defenseBonus')}</span>}
@@ -73,14 +75,23 @@ export function Shop({ state, onState, hidden = false }: ShopProps) {
                 {owned ? (
                   <span className="owned-badge">{t('owned')}</span>
                 ) : (
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={busy || state.player.gold < item.price}
-                    onClick={() => void run(() => api.buyItem(item.id), 'itemPurchased')}
-                  >
-                    {t('buy')}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy || state.player.gold < item.price}
+                      onClick={() => void run(() => api.buyItem(item.id), 'itemPurchased')}
+                    >
+                      {t('buy')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || state.player.rubies < rubyPrice}
+                      onClick={() => void run(() => api.buyItem(item.id, 'rubies'), 'itemPurchased')}
+                    >
+                      {t('buyWithRubies')}
+                    </button>
+                  </>
                 )}
               </div>
             </article>

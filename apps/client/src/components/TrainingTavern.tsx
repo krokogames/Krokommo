@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   getTavernTemplate,
+  tavernSkipRubyCost,
+  trainingSkipRubyCost,
   type GameState,
   type TranslationKey
 } from '@krokommo/shared';
@@ -47,6 +49,7 @@ export function TrainingTavern({ state, onState, hidden = false }: TrainingTaver
         'questRewardPending',
         'alreadyOwned',
         'needGold',
+        'needRubies',
         'invalidInput'
       ] as TranslationKey[];
       setError(known.includes(code as TranslationKey) ? code as TranslationKey : 'errorGeneric');
@@ -80,6 +83,15 @@ export function TrainingTavern({ state, onState, hidden = false }: TrainingTaver
               {!finished && ` · ~${remainingMinutes} min`}
             </p>
             <p className="muted">{new Date(training.finishesAt).toLocaleString(locale)}</p>
+            {!finished && (
+              <button
+                type="button"
+                disabled={busy || state.player.rubies < trainingSkipRubyCost}
+                onClick={() => void run(() => api.skipTraining(), 'trainingSkipped')}
+              >
+                {t('skipTraining')} · {trainingSkipRubyCost} {t('rubies')}
+              </button>
+            )}
             <button type="button" className="primary" disabled={busy || !finished} onClick={() => void run(() => api.claimTraining(), 'trainingClaimed')}>
               {t('claimTraining')}
             </button>
@@ -135,9 +147,20 @@ export function TrainingTavern({ state, onState, hidden = false }: TrainingTaver
                         {t('startQuest')}
                       </button>
                     ) : (
-                      <button type="button" className="primary" disabled={busy || !questFinished || trainingActive} onClick={() => void run(() => api.completeTavernQuest(quest.id), 'questCompleted')}>
-                        {t('completeQuest')}
-                      </button>
+                      <>
+                        {!questFinished && (
+                          <button
+                            type="button"
+                            disabled={busy || trainingActive || state.player.rubies < tavernSkipRubyCost}
+                            onClick={() => void run(() => api.skipTavernQuest(quest.id), 'questSkipped')}
+                          >
+                            {t('skipQuest')} · {tavernSkipRubyCost} {t('rubies')}
+                          </button>
+                        )}
+                        <button type="button" className="primary" disabled={busy || !questFinished || trainingActive} onClick={() => void run(() => api.completeTavernQuest(quest.id), 'questCompleted')}>
+                          {t('completeQuest')}
+                        </button>
+                      </>
                     )}
                   </div>
                 </article>

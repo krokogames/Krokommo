@@ -2,26 +2,35 @@ export type PaymentProvider = 'paypal' | 'gopay';
 
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'cancelled';
 
-export interface PaymentPackage {
+export type PaymentRewardCurrency = 'gold' | 'rubies';
+
+export interface PaymentReward {
+  goldReward: number;
+  rubyReward?: number;
+  rewardCurrency?: PaymentRewardCurrency;
+}
+
+export interface PaymentPackage extends PaymentReward {
   id: string;
   amountCzk: number;
-  goldReward: number;
 }
 
 export const paymentPackages: PaymentPackage[] = [
   { id: 'starter', amountCzk: 100, goldReward: 100 },
   { id: 'warrior', amountCzk: 250, goldReward: 275 },
-  { id: 'champion', amountCzk: 500, goldReward: 600 }
+  { id: 'champion', amountCzk: 500, goldReward: 600 },
+  { id: 'ruby-starter', amountCzk: 100, goldReward: 0, rubyReward: 10, rewardCurrency: 'rubies' },
+  { id: 'ruby-warrior', amountCzk: 250, goldReward: 0, rubyReward: 30, rewardCurrency: 'rubies' },
+  { id: 'ruby-champion', amountCzk: 500, goldReward: 0, rubyReward: 70, rewardCurrency: 'rubies' }
 ];
 
-export interface PaymentRecord {
+export interface PaymentRecord extends PaymentReward {
   id: string;
   userId: string;
   provider: PaymentProvider;
   packageId: string;
   amountCzk: number;
   currency: 'CZK';
-  goldReward: number;
   status: PaymentStatus;
   providerPaymentId: string | null;
   createdAt: string;
@@ -55,6 +64,11 @@ export interface AdminPaymentSettings {
   configuredProviders: PaymentProvider[];
 }
 
+export interface PaymentRewardValue {
+  currency: PaymentRewardCurrency;
+  amount: number;
+}
+
 export function createDefaultPaymentSettings(): PaymentSettings {
   return {
     providers: { paypal: false, gopay: false },
@@ -67,4 +81,12 @@ export function getPaymentPackage(
   packages: PaymentPackage[] = paymentPackages
 ): PaymentPackage | undefined {
   return packages.find((item) => item.id === packageId);
+}
+
+export function getPaymentReward(reward: PaymentReward): PaymentRewardValue {
+  const currency = reward.rewardCurrency ?? ((reward.rubyReward ?? 0) > 0 ? 'rubies' : 'gold');
+  return {
+    currency,
+    amount: currency === 'rubies' ? reward.rubyReward ?? 0 : reward.goldReward
+  };
 }

@@ -31,6 +31,9 @@ import {
   dailyTaskDefinitions,
   getBossDefinition,
   getRankForPlayer,
+  getItemRubyPrice,
+  trainingSkipRubyCost,
+  tavernSkipRubyCost,
   getCraftingRecipe,
   getMissionTemplate,
   getTournamentDefinition,
@@ -131,7 +134,13 @@ export class GameService {
       throw new HttpError(400, 'invalidInput');
     }
     for (const item of config.items) {
-      if (!item.id || !item.name?.en || !item.name?.cs || item.price < 0) {
+      if (
+        !item.id ||
+        !item.name?.en ||
+        !item.name?.cs ||
+        item.price < 0 ||
+        (item.rubyPrice !== undefined && (!Number.isInteger(item.rubyPrice) || item.rubyPrice < 0))
+      ) {
         throw new HttpError(400, 'invalidInput');
       }
     }
@@ -410,6 +419,30 @@ export class GameService {
     };
   }
 
+  async skipTraining(userId: string): Promise<ActionResult> {
+    const player = await this.requirePlayer(userId);
+    const training = player.training;
+    if (!training) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (new Date(training.finishesAt).getTime() <= this.now().getTime()) {
+      return { state: await this.getState(userId) };
+    }
+    if (player.rubies < trainingSkipRubyCost) {
+      throw new HttpError(400, 'needRubies');
+    }
+    const updated = {
+      ...player,
+      rubies: player.rubies - trainingSkipRubyCost,
+      training: { ...training, finishesAt: this.now().toISOString() }
+    };
+    const saved = await this.repository.savePlayerWithRubySpend(updated, trainingSkipRubyCost);
+    if (!saved) {
+      throw new HttpError(400, 'needRubies');
+    }
+    return { state: await this.getState(userId) };
+  }
+
   async startTavernQuest(userId: string, questId: string): Promise<ActionResult> {
     const config = await this.getConfig();
     if (!config.tavernEnabled) {
@@ -489,6 +522,42 @@ export class GameService {
       ]
     });
     await this.repository.savePlayerAndInventory(updated, inventory);
+    return { state: await this.getState(userId) };
+  }
+
+  async skipTavernQuest(userId: string, questId: string): Promise<ActionResult> {
+    const config = await this.getConfig();
+    if (!config.tavernEnabled) {
+      throw new HttpError(403, 'tavernDisabled');
+    }
+    const player = await this.requirePlayer(userId);
+    if (player.training) {
+      throw new HttpError(400, 'trainingBlocksActions');
+    }
+    const quest = player.tavernQuests.find((candidate) => candidate.id === questId);
+    if (!quest) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    if (!quest.startedAt || !quest.finishesAt) {
+      throw new HttpError(400, 'questNotStarted');
+    }
+    if (new Date(quest.finishesAt).getTime() <= this.now().getTime()) {
+      return { state: await this.getState(userId) };
+    }
+    if (player.rubies < tavernSkipRubyCost) {
+      throw new HttpError(400, 'needRubies');
+    }
+    const updated = {
+      ...player,
+      rubies: player.rubies - tavernSkipRubyCost,
+      tavernQuests: player.tavernQuests.map((candidate) => candidate.id === questId
+        ? { ...candidate, finishesAt: this.now().toISOString() }
+        : candidate)
+    };
+    const saved = await this.repository.savePlayerWithRubySpend(updated, tavernSkipRubyCost);
+    if (!saved) {
+      throw new HttpError(400, 'needRubies');
+    }
     return { state: await this.getState(userId) };
   }
 
@@ -1640,7 +1709,10 @@ export class GameService {
     return { state: await this.getState(userId), cost };
   }
 
-  async buyItem(userId: string, itemId: string): Promise<ActionResult> {
+  async buyItem(userId: string, itemId: string, currency: 'gold' | 'rubies' = 'gold'): Promise<ActionResult> {
+    if (currency !== 'gold' && currency !== 'rubies') {
+      throw new HttpError(400, 'invalidInput');
+    }
     const config = await this.getConfig();
     const player = (await this.getState(userId)).player;
     const item = this.findItem(config, itemId);
@@ -1654,9 +1726,6 @@ export class GameService {
     if (inventory.some((owned) => owned.itemId === item.id)) {
       throw new HttpError(400, 'alreadyOwned');
     }
-    if (player.gold < item.price) {
-      throw new HttpError(400, 'needGold');
-    }
     const inventoryItem: InventoryItem = {
       id: randomUUID(),
       playerId: player.id,
@@ -1664,10 +1733,25 @@ export class GameService {
       runeId: null,
       equipped: false,
       marketListed: false,
-      acquiredAt: new Date().toISOString()
+      acquiredAt: this.now().toISOString()
     };
-    const updated = { ...player, gold: player.gold - item.price };
-    await this.repository.savePlayerAndInventory(updated, [...inventory, inventoryItem]);
+    if (currency === 'rubies') {
+      const rubyCost = getItemRubyPrice(item);
+      if (player.rubies < rubyCost) {
+        throw new HttpError(400, 'needRubies');
+      }
+      const updated = { ...player, rubies: player.rubies - rubyCost };
+      const saved = await this.repository.savePlayerWithRubySpend(updated, rubyCost, [...inventory, inventoryItem]);
+      if (!saved) {
+        throw new HttpError(400, 'needRubies');
+      }
+    } else {
+      if (player.gold < item.price) {
+        throw new HttpError(400, 'needGold');
+      }
+      const updated = { ...player, gold: player.gold - item.price };
+      await this.repository.savePlayerAndInventory(updated, [...inventory, inventoryItem]);
+    }
     return { state: await this.getState(userId) };
   }
 

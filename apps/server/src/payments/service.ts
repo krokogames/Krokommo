@@ -3,6 +3,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import {
   createDefaultPaymentSettings,
   getPaymentPackage,
+  getPaymentReward,
   type AdminPaymentSettings,
   type CreatePaymentInput,
   type CreatePaymentResponse,
@@ -25,7 +26,7 @@ import {
 
 type Fetch = typeof fetch;
 
-const maxPaymentGoldReward = 1_000_000;
+const maxPaymentReward = 1_000_000;
 
 export interface PaymentProviders {
   paypal: PaypalWebhookAdapter;
@@ -106,16 +107,23 @@ export class PaymentService {
     }
     const packages = definitions.map((definition) => {
       const candidate = input.packages.find((item) => item?.id === definition.id);
+      const reward = getPaymentReward(definition);
+      const candidateReward = reward.currency === 'rubies' ? candidate?.rubyReward : candidate?.goldReward;
       if (
         !candidate ||
         candidate.amountCzk !== definition.amountCzk ||
-        !Number.isInteger(candidate.goldReward) ||
-        candidate.goldReward < 0 ||
-        candidate.goldReward > maxPaymentGoldReward
+        typeof candidateReward !== 'number' ||
+        !Number.isInteger(candidateReward) ||
+        candidateReward < 0 ||
+        candidateReward > maxPaymentReward
       ) {
         throw new HttpError(400, 'invalidInput');
       }
-      return { ...definition, goldReward: candidate.goldReward };
+      return {
+        ...definition,
+        goldReward: reward.currency === 'gold' ? candidateReward : definition.goldReward,
+        rubyReward: reward.currency === 'rubies' ? candidateReward : definition.rubyReward
+      };
     });
     const next: PaymentSettings = { providers, packages };
     await this.repository.savePaymentSettings(next);
@@ -143,6 +151,7 @@ export class PaymentService {
     if (!settings.providers[input.provider] || !this.hasCredentials(input.provider)) {
       throw new HttpError(503, 'paymentsUnavailable');
     }
+    const reward = getPaymentReward(paymentPackage);
     const timestamp = this.now().toISOString();
     const payment: PaymentRecord = {
       id: randomUUID(),
@@ -151,7 +160,9 @@ export class PaymentService {
       packageId: paymentPackage.id,
       amountCzk: paymentPackage.amountCzk,
       currency: 'CZK',
-      goldReward: paymentPackage.goldReward,
+      goldReward: reward.currency === 'gold' ? reward.amount : 0,
+      rubyReward: reward.currency === 'rubies' ? reward.amount : 0,
+      rewardCurrency: reward.currency,
       status: 'pending',
       providerPaymentId: null,
       createdAt: timestamp,
@@ -248,12 +259,16 @@ export class PaymentService {
       const candidate = Array.isArray(stored.packages)
         ? stored.packages.find((item) => item?.id === definition.id)
         : undefined;
-      const goldReward = candidate?.goldReward;
+      const reward = getPaymentReward(definition);
+      const candidateReward = reward.currency === 'rubies' ? candidate?.rubyReward : candidate?.goldReward;
+      const validReward = typeof candidateReward === 'number' &&
+        Number.isInteger(candidateReward) &&
+        candidateReward >= 0 &&
+        candidateReward <= maxPaymentReward;
       return {
         ...definition,
-        goldReward: typeof goldReward === 'number' && Number.isInteger(goldReward) && goldReward >= 0 && goldReward <= maxPaymentGoldReward
-          ? goldReward
-          : definition.goldReward
+        goldReward: reward.currency === 'gold' && validReward ? candidateReward : definition.goldReward,
+        rubyReward: reward.currency === 'rubies' && validReward ? candidateReward : definition.rubyReward
       };
     });
     return {

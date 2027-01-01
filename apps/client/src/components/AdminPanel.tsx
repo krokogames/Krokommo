@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { AdminPaymentSettings, PaymentRecord, PaymentStatus, ShopConfig, TranslationKey } from '@krokommo/shared';
+import { getPaymentReward, type AdminPaymentSettings, type PaymentRecord, type PaymentStatus, type ShopConfig, type TranslationKey } from '@krokommo/shared';
 import { adminApi, api, ApiError, clearToken, getToken, saveToken } from '../api.js';
 import { useI18n } from '../i18n.js';
 
@@ -22,7 +22,10 @@ const paymentStatusKeys: Record<PaymentStatus, TranslationKey> = {
 const paymentPackageKeys: Record<string, TranslationKey> = {
   starter: 'paymentPackageStarter',
   warrior: 'paymentPackageWarrior',
-  champion: 'paymentPackageChampion'
+  champion: 'paymentPackageChampion',
+  'ruby-starter': 'paymentPackageRubyStarter',
+  'ruby-warrior': 'paymentPackageRubyWarrior',
+  'ruby-champion': 'paymentPackageRubyChampion'
 };
 
 function getErrorKey(cause: unknown): TranslationKey {
@@ -146,12 +149,19 @@ export function AdminPanel() {
     } : current);
   };
 
-  const updatePackageReward = (packageId: string, goldReward: number) => {
+  const updatePackageReward = (packageId: string, rewardAmount: number) => {
     setPaymentSettings((current) => current ? {
       ...current,
       settings: {
         ...current.settings,
-        packages: current.settings.packages.map((item) => item.id === packageId ? { ...item, goldReward } : item)
+        packages: current.settings.packages.map((item) => {
+          if (item.id !== packageId) {
+            return item;
+          }
+          return getPaymentReward(item).currency === 'rubies'
+            ? { ...item, rubyReward: rewardAmount }
+            : { ...item, goldReward: rewardAmount };
+        })
       }
     } : current);
   };
@@ -253,19 +263,22 @@ export function AdminPanel() {
                       </label>
                     );
                   })}
-                  {paymentSettings.settings.packages.map((paymentPackage) => (
-                    <label key={paymentPackage.id}>
-                      {t(paymentPackageKeys[paymentPackage.id] ?? 'payments')} · {paymentPackage.amountCzk} CZK · {t('rewardGold')}
-                      <input
-                        type="number"
-                        min={0}
-                        max={1000000}
-                        step={1}
-                        value={paymentPackage.goldReward}
-                        onChange={(event) => updatePackageReward(paymentPackage.id, Number(event.target.value))}
-                      />
-                    </label>
-                  ))}
+                  {paymentSettings.settings.packages.map((paymentPackage) => {
+                    const reward = getPaymentReward(paymentPackage);
+                    return (
+                      <label key={paymentPackage.id}>
+                        {t(paymentPackageKeys[paymentPackage.id] ?? 'payments')} · {paymentPackage.amountCzk} CZK · {t(reward.currency === 'rubies' ? 'rewardRubies' : 'rewardGold')}
+                        <input
+                          type="number"
+                          min={0}
+                          max={1000000}
+                          step={1}
+                          value={reward.amount}
+                          onChange={(event) => updatePackageReward(paymentPackage.id, Number(event.target.value))}
+                        />
+                      </label>
+                    );
+                  })}
                 </div>
                 <button type="button" onClick={() => void savePaymentSettings()} disabled={busy}>
                   {t('savePaymentSettings')}
@@ -278,13 +291,16 @@ export function AdminPanel() {
               <div>
                 <h2>{t('payments')}</h2>
                 <ul className="battle-list">
-                  {payments.slice(0, 10).map((payment) => (
-                    <li key={payment.id}>
-                      <strong>{t(payment.provider)}</strong>
-                      <span>{payment.amountCzk} CZK · +{payment.goldReward} {t('gold')}</span>
-                      <small>{t(paymentStatusKeys[payment.status])}</small>
-                    </li>
-                  ))}
+                  {payments.slice(0, 10).map((payment) => {
+                    const reward = getPaymentReward(payment);
+                    return (
+                      <li key={payment.id}>
+                        <strong>{t(payment.provider)}</strong>
+                        <span>{payment.amountCzk} CZK · +{reward.amount} {t(reward.currency === 'rubies' ? 'rubies' : 'gold')}</span>
+                        <small>{t(paymentStatusKeys[payment.status])}</small>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}

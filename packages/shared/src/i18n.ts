@@ -293,7 +293,7 @@ const en = {
   playerOpponent: 'Player duel',
   actionFailed: 'The action could not be completed.',
   payments: 'Payments',
-  paymentDescription: 'Buy gold with PayPal or GoPay. Gold is added after the provider confirms the payment.',
+  paymentDescription: 'Buy gold or rubies with PayPal or GoPay. Rewards are added after the provider confirms the payment.',
   paymentsUnavailable: 'Payments are not configured yet.',
   buyPackage: '{amount} CZK for {gold} gold',
   paymentCreated: 'Payment created. Continue to the provider to finish it.',
@@ -313,7 +313,19 @@ const en = {
   paymentProviderNotConfigured: 'Provider credentials are not configured in Render.',
   paymentPackageStarter: 'Starter package',
   paymentPackageWarrior: 'Warrior package',
-  paymentPackageChampion: 'Champion package'
+  paymentPackageChampion: 'Champion package',
+  paymentPackageRubyStarter: 'Ruby starter package',
+  paymentPackageRubyWarrior: 'Ruby warrior package',
+  paymentPackageRubyChampion: 'Ruby champion package',
+  rubies: 'Rubies',
+  rewardRubies: 'Reward rubies',
+  buyWithRubies: 'Buy with rubies',
+  skipTraining: 'Skip training',
+  trainingSkipped: 'Training will finish now. Claim your rewards.',
+  skipQuest: 'Skip quest',
+  questSkipped: 'Quest will finish now. Complete it to claim rewards.',
+  needRubies: 'Not enough rubies.',
+  buyRubyPackage: '{amount} CZK for {rubies} rubies'
 };
 
 export type TranslationKey = keyof typeof en;
@@ -611,7 +623,7 @@ const cs: Record<TranslationKey, string> = {
   playerOpponent: 'Souboj hráčů',
   actionFailed: 'Akci se nepodařilo dokončit.',
   payments: 'Platby',
-  paymentDescription: 'Koupě zlata přes PayPal nebo GoPay. Zlato se připíše až po potvrzení platby providerem.',
+  paymentDescription: 'Kup zlato nebo rubíny přes PayPal či GoPay. Odměna se připíše až po potvrzení platby providerem.',
   paymentsUnavailable: 'Platby zatím nejsou nakonfigurované.',
   buyPackage: '{amount} Kč za {gold} zlata',
   paymentCreated: 'Platba byla vytvořena. Pro dokončení pokračuj u providera.',
@@ -631,7 +643,19 @@ const cs: Record<TranslationKey, string> = {
   paymentProviderNotConfigured: 'Credentials providera nejsou v Render nastavené.',
   paymentPackageStarter: 'Balíček Starter',
   paymentPackageWarrior: 'Balíček Warrior',
-  paymentPackageChampion: 'Balíček Champion'
+  paymentPackageChampion: 'Balíček Champion',
+  paymentPackageRubyStarter: 'Balíček rubínů Starter',
+  paymentPackageRubyWarrior: 'Balíček rubínů Warrior',
+  paymentPackageRubyChampion: 'Balíček rubínů Champion',
+  rubies: 'Rubíny',
+  rewardRubies: 'Odměna rubínů',
+  buyWithRubies: 'Koupit za rubíny',
+  skipTraining: 'Přeskočit tréning',
+  trainingSkipped: 'Tréning bude hned hotový. Vyzvedni odměnu.',
+  skipQuest: 'Přeskočit úkol',
+  questSkipped: 'Úkol bude hned hotový. Dokonči ho pro odměnu.',
+  needRubies: 'Nemáš dost rubínů.',
+  buyRubyPackage: '{amount} Kč za {rubies} rubínů'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, cs };

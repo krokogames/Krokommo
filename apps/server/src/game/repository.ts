@@ -40,6 +40,7 @@ export interface GameRepository {
   listPlayers(): Promise<PlayerSummary[]>;
   savePlayers(players: Player[]): Promise<void>;
   savePlayerAndInventory(player: Player, items: InventoryItem[]): Promise<void>;
+  savePlayerWithRubySpend(player: Player, rubyCost: number, items?: InventoryItem[]): Promise<boolean>;
   listInventory(playerId: string): Promise<InventoryItem[]>;
   createGuild(input: CreateGuildData): Promise<Guild>;
   getGuildById(id: string): Promise<Guild | null>;

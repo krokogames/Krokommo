@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Pool, type PoolClient } from 'pg';
+import { getPaymentReward } from '@krokommo/shared';
 import type {
   BattleRecord,
   ChatMessage,
@@ -40,6 +41,7 @@ interface PlayerRow {
   level: number;
   xp: number;
   gold: number;
+  rubies: number;
   honor: number;
   health: number;
   max_health: number;
@@ -156,6 +158,8 @@ interface PaymentRow {
   amount_czk: number;
   currency: 'CZK';
   gold_reward: number;
+  reward_currency: PaymentRecord['rewardCurrency'];
+  ruby_reward: number;
   status: PaymentRecord['status'];
   provider_payment_id: string | null;
   created_at: Date;
@@ -191,6 +195,7 @@ function toPlayer(row: PlayerRow): Player {
     level: row.level,
     xp: row.xp,
     gold: row.gold,
+    rubies: row.rubies ?? 0,
     honor: row.honor,
     health: row.health,
     maxHealth: row.max_health,
@@ -333,6 +338,8 @@ function toPayment(row: PaymentRow): PaymentRecord {
     amountCzk: row.amount_czk,
     currency: row.currency,
     goldReward: row.gold_reward,
+    rewardCurrency: row.reward_currency ?? 'gold',
+    rubyReward: row.ruby_reward ?? 0,
     status: row.status,
     providerPaymentId: row.provider_payment_id,
     createdAt: row.created_at.toISOString(),
@@ -685,10 +692,11 @@ export class PostgresRepository implements GameRepository {
   }
 
   async createPayment(payment: PaymentRecord): Promise<void> {
+    const reward = getPaymentReward(payment);
     await this.pool.query(
       `INSERT INTO payments
-        (id, user_id, provider, package_id, amount_czk, currency, gold_reward, status, provider_payment_id, created_at, updated_at, paid_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        (id, user_id, provider, package_id, amount_czk, currency, gold_reward, reward_currency, ruby_reward, status, provider_payment_id, created_at, updated_at, paid_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
       [
         payment.id,
         payment.userId,
@@ -697,6 +705,8 @@ export class PostgresRepository implements GameRepository {
         payment.amountCzk,
         payment.currency,
         payment.goldReward,
+        reward.currency,
+        reward.currency === 'rubies' ? reward.amount : 0,
         payment.status,
         payment.providerPaymentId,
         payment.createdAt,
@@ -767,10 +777,20 @@ export class PostgresRepository implements GameRepository {
       if (!row || row.status !== 'pending' || row.provider_payment_id !== providerPaymentId) {
         return null;
       }
-      const playerResult = await client.query<PlayerRow>(
-        'UPDATE players SET gold = gold + $2 WHERE user_id = $1 RETURNING *',
-        [row.user_id, row.gold_reward]
-      );
+      const reward = getPaymentReward({
+        goldReward: row.gold_reward,
+        rubyReward: row.ruby_reward,
+        rewardCurrency: row.reward_currency
+      });
+      const playerResult = reward.currency === 'rubies'
+        ? await client.query<PlayerRow>(
+          'UPDATE players SET rubies = rubies + $2 WHERE user_id = $1 RETURNING *',
+          [row.user_id, reward.amount]
+        )
+        : await client.query<PlayerRow>(
+          'UPDATE players SET gold = gold + $2 WHERE user_id = $1 RETURNING *',
+          [row.user_id, reward.amount]
+        );
       const playerRow = playerResult.rows[0];
       if (!playerRow) {
         return null;
@@ -800,6 +820,27 @@ export class PostgresRepository implements GameRepository {
        ON CONFLICT (id) DO UPDATE SET settings = EXCLUDED.settings, updated_at = now()`,
       [JSON.stringify(settings)]
     );
+  }
+
+  async savePlayerWithRubySpend(player: Player, rubyCost: number, items: InventoryItem[] = []): Promise<boolean> {
+    if (!Number.isInteger(rubyCost) || rubyCost < 0) {
+      return false;
+    }
+    return this.transaction(async (client) => {
+      const updated = await this.updatePlayer(client, player, rubyCost);
+      if (!updated) {
+        return false;
+      }
+      for (const item of items) {
+        await client.query(
+          `INSERT INTO inventory_items (id, player_id, item_id, rune_id, equipped, market_listed, acquired_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (id) DO UPDATE SET item_id = EXCLUDED.item_id, rune_id = EXCLUDED.rune_id, equipped = EXCLUDED.equipped, market_listed = EXCLUDED.market_listed`,
+          [item.id, item.playerId, item.itemId, item.runeId, item.equipped, item.marketListed, item.acquiredAt]
+        );
+      }
+      return true;
+    });
   }
 
   private toSafeUser(user: StoredUser): User {
@@ -834,8 +875,41 @@ export class PostgresRepository implements GameRepository {
     );
   }
 
-  private async updatePlayer(client: PoolClient, player: Player): Promise<void> {
-    await client.query(
+  private async updatePlayer(client: PoolClient, player: Player, rubyCost?: number): Promise<boolean> {
+    const balanceCheck = rubyCost === undefined ? 'rubies >= 0' : 'rubies >= $28 AND rubies - $28 = $27';
+    const rubyAssignment = rubyCost === undefined ? '' : ', rubies = $27';
+    const params: unknown[] = [
+      player.id,
+      player.level,
+      player.xp,
+      player.gold,
+      player.honor,
+      player.health,
+      player.maxHealth,
+      player.attack,
+      player.defense,
+      player.guildId,
+      player.storyChapterIndex,
+      JSON.stringify(player.bossWins),
+      player.pvpWins,
+      player.pvpLosses,
+      JSON.stringify(player.daily),
+      player.training,
+      JSON.stringify(player.tavernQuests),
+      JSON.stringify(player.missions),
+      player.shopRotation,
+      JSON.stringify(player.dungeonRuns),
+      JSON.stringify(player.pets),
+      JSON.stringify(player.season),
+      player.guildContribution,
+      JSON.stringify(player.worldEvent),
+      JSON.stringify(player.energy),
+      player.titleId
+    ];
+    if (rubyCost !== undefined) {
+      params.push(player.rubies, rubyCost);
+    }
+    const result = await client.query(
       `UPDATE players SET
         level = $2,
         xp = $3,
@@ -861,37 +935,12 @@ export class PostgresRepository implements GameRepository {
         guild_contribution = $23,
         world_event = $24,
         energy = $25,
-        title_id = $26
-       WHERE id = $1`,
-      [
-        player.id,
-        player.level,
-        player.xp,
-        player.gold,
-        player.honor,
-        player.health,
-        player.maxHealth,
-        player.attack,
-        player.defense,
-        player.guildId,
-        player.storyChapterIndex,
-        JSON.stringify(player.bossWins),
-        player.pvpWins,
-        player.pvpLosses,
-        JSON.stringify(player.daily),
-        player.training,
-        JSON.stringify(player.tavernQuests),
-        JSON.stringify(player.missions),
-        player.shopRotation,
-        JSON.stringify(player.dungeonRuns),
-        JSON.stringify(player.pets),
-        JSON.stringify(player.season),
-        player.guildContribution,
-        JSON.stringify(player.worldEvent),
-        JSON.stringify(player.energy),
-        player.titleId
-      ]
+        title_id = $26${rubyAssignment}
+       WHERE id = $1 AND ${balanceCheck}
+       RETURNING id`,
+      params
     );
+    return result.rowCount === 1;
   }
 
   private async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
