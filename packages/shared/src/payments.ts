@@ -45,6 +45,26 @@ export interface PaymentOptions {
   payments: PaymentRecord[];
 }
 
-export function getPaymentPackage(packageId: string): PaymentPackage | undefined {
-  return paymentPackages.find((item) => item.id === packageId);
+export interface PaymentSettings {
+  providers: Record<PaymentProvider, boolean>;
+  packages: PaymentPackage[];
+}
+
+export interface AdminPaymentSettings {
+  settings: PaymentSettings;
+  configuredProviders: PaymentProvider[];
+}
+
+export function createDefaultPaymentSettings(): PaymentSettings {
+  return {
+    providers: { paypal: false, gopay: false },
+    packages: paymentPackages.map((item) => ({ ...item }))
+  };
+}
+
+export function getPaymentPackage(
+  packageId: string,
+  packages: PaymentPackage[] = paymentPackages
+): PaymentPackage | undefined {
+  return packages.find((item) => item.id === packageId);
 }

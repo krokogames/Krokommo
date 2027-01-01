@@ -25,6 +25,7 @@ async function main(): Promise<void> {
     repository,
     config.payments ?? loadPaymentsConfig({}, config.clientUrl, config.clientUrl)
   );
+  await paymentService.initialize();
   const currentDir = dirname(fileURLToPath(import.meta.url));
   const clientDistPath = resolve(currentDir, '../../client/dist');
   const app = createApp(service, config, clientDistPath, paymentService);

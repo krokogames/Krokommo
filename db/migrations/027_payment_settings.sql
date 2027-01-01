@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS payment_settings (
+  id INTEGER PRIMARY KEY,
+  settings JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

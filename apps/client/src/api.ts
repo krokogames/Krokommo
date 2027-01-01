@@ -1,4 +1,5 @@
 import type {
+  AdminPaymentSettings,
   AuthResponse,
   BattleRecord,
   ChatMessage,
@@ -10,6 +11,7 @@ import type {
   LoginInput,
   PaymentOptions,
   PaymentRecord,
+  PaymentSettings,
   RegisterInput,
   ShopConfig,
   UpgradeInput
@@ -114,5 +116,7 @@ export const api = {
 export const adminApi = {
   getConfig: () => request<ShopConfig>('/admin/config'),
   saveConfig: (config: ShopConfig) => request<ShopConfig>('/admin/config', { method: 'PUT', body: config }),
-  getPayments: () => request<{ payments: PaymentRecord[] }>('/admin/payments')
+  getPayments: () => request<{ payments: PaymentRecord[] }>('/admin/payments'),
+  getPaymentSettings: () => request<AdminPaymentSettings>('/admin/payment-settings'),
+  savePaymentSettings: (settings: PaymentSettings) => request<AdminPaymentSettings>('/admin/payment-settings', { method: 'PUT', body: settings })
 };

@@ -306,7 +306,14 @@ const en = {
   paypal: 'PayPal',
   gopay: 'GoPay',
   paymentProviderError: 'The payment provider could not complete the request. Try again later.',
-  invalidWebhook: 'The payment notification could not be verified.'
+  invalidWebhook: 'The payment notification could not be verified.',
+  paymentSettings: 'Payment settings',
+  savePaymentSettings: 'Save payment settings',
+  paymentSettingsSaved: 'Payment settings saved.',
+  paymentProviderNotConfigured: 'Provider credentials are not configured in Render.',
+  paymentPackageStarter: 'Starter package',
+  paymentPackageWarrior: 'Warrior package',
+  paymentPackageChampion: 'Champion package'
 };
 
 export type TranslationKey = keyof typeof en;
@@ -617,7 +624,14 @@ const cs: Record<TranslationKey, string> = {
   paypal: 'PayPal',
   gopay: 'GoPay',
   paymentProviderError: 'Platební provider požadavek nedokončil. Zkus to prosím později.',
-  invalidWebhook: 'Platební notifikaci se nepodařilo ověřit.'
+  invalidWebhook: 'Platební notifikaci se nepodařilo ověřit.',
+  paymentSettings: 'Nastavení plateb',
+  savePaymentSettings: 'Uložit nastavení plateb',
+  paymentSettingsSaved: 'Nastavení plateb bylo uloženo.',
+  paymentProviderNotConfigured: 'Credentials providera nejsou v Render nastavené.',
+  paymentPackageStarter: 'Balíček Starter',
+  paymentPackageWarrior: 'Balíček Warrior',
+  paymentPackageChampion: 'Balíček Champion'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, cs };

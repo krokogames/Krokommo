@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { isLocale, storyChapters, type CreatePaymentInput } from '@krokommo/shared';
+import { isLocale, storyChapters, type CreatePaymentInput, type PaymentSettings } from '@krokommo/shared';
 import type { Config } from '../config.js';
 import { HttpError } from '../errors.js';
 import type { GameService } from '../game/service.js';
@@ -90,6 +90,14 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
 
   app.get('/api/admin/payments', requireAdmin, asyncRoute(async (_req, res) => {
     res.json({ payments: await requirePaymentService().listAllPayments() });
+  }));
+
+  app.get('/api/admin/payment-settings', requireAdmin, asyncRoute(async (_req, res) => {
+    res.json(await requirePaymentService().getAdminPaymentSettings());
+  }));
+
+  app.put('/api/admin/payment-settings', requireAdmin, asyncRoute(async (req, res) => {
+    res.json(await requirePaymentService().saveAdminPaymentSettings(req.body as PaymentSettings));
   }));
 
   app.get('/api/health', (_req, res) => {

@@ -8,6 +8,7 @@ import type {
   Locale,
   MarketListing,
   PaymentRecord,
+  PaymentSettings,
   Player,
   PlayerSummary,
   ShopConfig,
@@ -160,6 +161,12 @@ interface PaymentRow {
   created_at: Date;
   updated_at: Date;
   paid_at: Date | null;
+}
+
+interface PaymentSettingsRow {
+  id: number;
+  settings: PaymentSettings;
+  updated_at: Date;
 }
 
 function toSafeUser(row: UserRow): User {
@@ -778,6 +785,21 @@ export class PostgresRepository implements GameRepository {
         player: toPlayer(playerRow)
       };
     });
+  }
+
+  async getPaymentSettings(): Promise<PaymentSettings | null> {
+    const result = await this.pool.query<PaymentSettingsRow>('SELECT * FROM payment_settings WHERE id = 1');
+    const row = result.rows[0];
+    return row ? row.settings : null;
+  }
+
+  async savePaymentSettings(settings: PaymentSettings): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO payment_settings (id, settings, updated_at)
+       VALUES (1, $1, now())
+       ON CONFLICT (id) DO UPDATE SET settings = EXCLUDED.settings, updated_at = now()`,
+      [JSON.stringify(settings)]
+    );
   }
 
   private toSafeUser(user: StoredUser): User {
