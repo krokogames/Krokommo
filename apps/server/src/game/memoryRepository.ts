@@ -5,6 +5,7 @@ import type {
   Guild,
   InventoryItem,
   MarketListing,
+  PaymentRecord,
   Player,
   PlayerSummary,
   ShopConfig,
@@ -45,6 +46,7 @@ export class InMemoryRepository implements GameRepository {
   private readonly tournamentEntries = new Map<string, TournamentEntry>();
   private readonly achievementClaims = new Map<string, { playerId: string; achievementId: string; claimedAt: string }>();
   private readonly chatMessages = new Map<string, ChatMessage>();
+  private readonly payments = new Map<string, PaymentRecord>();
   private shopConfig: ShopConfig | null = null;
 
   async createAccount(input: CreateAccountInput): Promise<{ user: User; player: Player }> {
@@ -266,5 +268,67 @@ export class InMemoryRepository implements GameRepository {
 
   async saveShopConfig(config: ShopConfig): Promise<void> {
     this.shopConfig = clone(config);
+  }
+
+  async createPayment(payment: PaymentRecord): Promise<void> {
+    this.payments.set(payment.id, clone(payment));
+  }
+
+  async savePayment(payment: PaymentRecord): Promise<void> {
+    this.payments.set(payment.id, clone(payment));
+  }
+
+  async findPaymentById(id: string): Promise<PaymentRecord | null> {
+    const payment = this.payments.get(id);
+    return payment ? clone(payment) : null;
+  }
+
+  async findPaymentByProviderPaymentId(provider: PaymentRecord['provider'], providerPaymentId: string): Promise<PaymentRecord | null> {
+    const payment = [...this.payments.values()].find(
+      (candidate) => candidate.provider === provider && candidate.providerPaymentId === providerPaymentId
+    );
+    return payment ? clone(payment) : null;
+  }
+
+  async listPaymentsByUserId(userId: string, limit = 20): Promise<PaymentRecord[]> {
+    return [...this.payments.values()]
+      .filter((payment) => payment.userId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit)
+      .map(clone);
+  }
+
+  async listPayments(limit = 50): Promise<PaymentRecord[]> {
+    return [...this.payments.values()]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit)
+      .map(clone);
+  }
+
+  async updatePaymentStatus(paymentId: string, providerPaymentId: string, status: 'failed' | 'cancelled'): Promise<PaymentRecord | null> {
+    const payment = this.payments.get(paymentId);
+    if (!payment || payment.status !== 'pending' || payment.providerPaymentId !== providerPaymentId) {
+      return null;
+    }
+    const updated = { ...payment, status, updatedAt: new Date().toISOString() };
+    this.payments.set(paymentId, updated);
+    return clone(updated);
+  }
+
+  async completePayment(paymentId: string, providerPaymentId: string): Promise<{ payment: PaymentRecord; player: Player } | null> {
+    const payment = this.payments.get(paymentId);
+    if (!payment || payment.status !== 'pending' || payment.providerPaymentId !== providerPaymentId) {
+      return null;
+    }
+    const player = [...this.players.values()].find((candidate) => candidate.userId === payment.userId);
+    if (!player) {
+      return null;
+    }
+    const paidAt = new Date().toISOString();
+    const updatedPayment: PaymentRecord = { ...payment, status: 'paid', paidAt, updatedAt: paidAt };
+    const updatedPlayer: Player = { ...player, gold: player.gold + payment.goldReward };
+    this.payments.set(paymentId, updatedPayment);
+    this.players.set(player.id, updatedPlayer);
+    return { payment: clone(updatedPayment), player: clone(updatedPlayer) };
   }
 }

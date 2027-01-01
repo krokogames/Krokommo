@@ -48,6 +48,30 @@ UPDATE users SET is_admin = TRUE WHERE username = 'tvoje_prihlasovaci_jmeno';
 
 Admin panel umožňuje měnit hodiny rotace obchodu, herní nastavení a editovat JSON katalogu předmětů.
 
+## PayPal a GoPay platby
+
+Platební modul je ve výchozím stavu vypnutý. Pro jeho zapnutí vytvoř aplikaci v [PayPal developer dashboard](https://developer.paypal.com/) a merchant účet v [GoPay dokumentaci](https://doc.gopay.com/en/). Credentials nikdy nekomituj do repozitáře ani neposílej do chatu.
+
+V Render dashboardu web service nastav tyto environment variables:
+
+- `PUBLIC_URL=https://krokommo.onrender.com`
+- `PAYPAL_ENABLED=true`, `PAYPAL_ENV=sandbox` pro testování nebo `live` pro ostrý provoz
+- `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` a `PAYPAL_WEBHOOK_ID` z PayPal aplikace
+- `GOPAY_ENABLED=true`, `GOPAY_ENV=test` pro testování nebo `production` pro ostrý provoz
+- `GOPAY_CLIENT_ID`, `GOPAY_CLIENT_SECRET` a `GOPAY_GO_ID` z GoPay účtu
+
+Volitelně lze nastavit `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL`, `GOPAY_RETURN_URL` a `GOPAY_NOTIFY_URL`. Výchozí návratové URL směřují na herní klienta.
+
+Pro PayPal nastav webhook `https://krokommo.onrender.com/api/payments/webhooks/paypal` a událost `PAYMENT.CAPTURE.COMPLETED`. Pro GoPay nastav notification URL `https://krokommo.onrender.com/api/payments/webhooks/gopay`. Webhook URL musí být veřejná HTTPS adresa nasazené služby; z vývojového sandboxu se žádný tunnel nevytváří.
+
+Po sloučení změn spusť migraci v Render shellu nebo lokálně s nastaveným `DATABASE_URL`:
+
+```bash
+npm run db:migrate
+```
+
+Odměna se připíše pouze po ověření platby u providera. PayPal webhook se ověří podpisem a GoPay notifikace se ověří zpětným dotazem na stav platby. Před ostrým provozem proveď test v sandboxu a teprve potom explicitně zapni produkční credentials.
+
 ## Free tier omezení
 
 Podle [Render free dokumentace](https://render.com/docs/free):

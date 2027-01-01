@@ -7,6 +7,7 @@ import type {
   InventoryItem,
   Locale,
   MarketListing,
+  PaymentRecord,
   Player,
   PlayerSummary,
   ShopConfig,
@@ -144,6 +145,21 @@ interface InventoryRow {
   equipped: boolean;
   market_listed: boolean;
   acquired_at: Date;
+}
+
+interface PaymentRow {
+  id: string;
+  user_id: string;
+  provider: PaymentRecord['provider'];
+  package_id: string;
+  amount_czk: number;
+  currency: 'CZK';
+  gold_reward: number;
+  status: PaymentRecord['status'];
+  provider_payment_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+  paid_at: Date | null;
 }
 
 function toSafeUser(row: UserRow): User {
@@ -298,6 +314,23 @@ function toMarketListing(row: MarketListingRow): MarketListing {
     sellerPlayerId: row.seller_player_id,
     sellerName: row.seller_name,
     itemId: row.item_id
+  };
+}
+
+function toPayment(row: PaymentRow): PaymentRecord {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    provider: row.provider,
+    packageId: row.package_id,
+    amountCzk: row.amount_czk,
+    currency: row.currency,
+    goldReward: row.gold_reward,
+    status: row.status,
+    providerPaymentId: row.provider_payment_id,
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString(),
+    paidAt: row.paid_at?.toISOString() ?? null
   };
 }
 
@@ -642,6 +675,109 @@ export class PostgresRepository implements GameRepository {
        ON CONFLICT (id) DO UPDATE SET items = EXCLUDED.items, rotation_hours = EXCLUDED.rotation_hours, settings = EXCLUDED.settings`,
       [JSON.stringify(items), rotationHours, JSON.stringify(settings)]
     );
+  }
+
+  async createPayment(payment: PaymentRecord): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO payments
+        (id, user_id, provider, package_id, amount_czk, currency, gold_reward, status, provider_payment_id, created_at, updated_at, paid_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [
+        payment.id,
+        payment.userId,
+        payment.provider,
+        payment.packageId,
+        payment.amountCzk,
+        payment.currency,
+        payment.goldReward,
+        payment.status,
+        payment.providerPaymentId,
+        payment.createdAt,
+        payment.updatedAt,
+        payment.paidAt
+      ]
+    );
+  }
+
+  async savePayment(payment: PaymentRecord): Promise<void> {
+    await this.pool.query(
+      `UPDATE payments SET
+        provider_payment_id = $2,
+        status = $3,
+        updated_at = $4,
+        paid_at = $5
+       WHERE id = $1`,
+      [payment.id, payment.providerPaymentId, payment.status, payment.updatedAt, payment.paidAt]
+    );
+  }
+
+  async findPaymentById(id: string): Promise<PaymentRecord | null> {
+    const result = await this.pool.query<PaymentRow>('SELECT * FROM payments WHERE id = $1', [id]);
+    const row = result.rows[0];
+    return row ? toPayment(row) : null;
+  }
+
+  async findPaymentByProviderPaymentId(provider: PaymentRecord['provider'], providerPaymentId: string): Promise<PaymentRecord | null> {
+    const result = await this.pool.query<PaymentRow>(
+      'SELECT * FROM payments WHERE provider = $1 AND provider_payment_id = $2',
+      [provider, providerPaymentId]
+    );
+    const row = result.rows[0];
+    return row ? toPayment(row) : null;
+  }
+
+  async listPaymentsByUserId(userId: string, limit = 20): Promise<PaymentRecord[]> {
+    const result = await this.pool.query<PaymentRow>(
+      'SELECT * FROM payments WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2',
+      [userId, limit]
+    );
+    return result.rows.map(toPayment);
+  }
+
+  async listPayments(limit = 50): Promise<PaymentRecord[]> {
+    const result = await this.pool.query<PaymentRow>(
+      'SELECT * FROM payments ORDER BY created_at DESC LIMIT $1',
+      [limit]
+    );
+    return result.rows.map(toPayment);
+  }
+
+  async updatePaymentStatus(paymentId: string, providerPaymentId: string, status: 'failed' | 'cancelled'): Promise<PaymentRecord | null> {
+    const result = await this.pool.query<PaymentRow>(
+      `UPDATE payments SET status = $3, updated_at = now()
+       WHERE id = $1 AND provider_payment_id = $2 AND status = 'pending'
+       RETURNING *`,
+      [paymentId, providerPaymentId, status]
+    );
+    const row = result.rows[0];
+    return row ? toPayment(row) : null;
+  }
+
+  async completePayment(paymentId: string, providerPaymentId: string): Promise<{ payment: PaymentRecord; player: Player } | null> {
+    return this.transaction(async (client) => {
+      const paymentResult = await client.query<PaymentRow>('SELECT * FROM payments WHERE id = $1 FOR UPDATE', [paymentId]);
+      const row = paymentResult.rows[0];
+      if (!row || row.status !== 'pending' || row.provider_payment_id !== providerPaymentId) {
+        return null;
+      }
+      const playerResult = await client.query<PlayerRow>(
+        'UPDATE players SET gold = gold + $2 WHERE user_id = $1 RETURNING *',
+        [row.user_id, row.gold_reward]
+      );
+      const playerRow = playerResult.rows[0];
+      if (!playerRow) {
+        return null;
+      }
+      const paidAt = new Date().toISOString();
+      await client.query(
+        `UPDATE payments SET status = 'paid', updated_at = $2, paid_at = $2 WHERE id = $1`,
+        [paymentId, paidAt]
+      );
+      return {
+        payment: { ...toPayment(row), status: 'paid', updatedAt: paidAt, paidAt },
+        player: toPlayer(playerRow)
+      };
+    });
   }
 
   private toSafeUser(user: StoredUser): User {

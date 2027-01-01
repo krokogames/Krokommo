@@ -32,6 +32,7 @@ import { MissionPanel } from './MissionPanel.js';
 import { Shop } from './Shop.js';
 import { TrainingTavern } from './TrainingTavern.js';
 import { TournamentPanel } from './TournamentPanel.js';
+import { PaymentPanel } from './PaymentPanel.js';
 
 interface GameScreenProps {
   state: GameState;
@@ -40,7 +41,7 @@ interface GameScreenProps {
 }
 
 type ConnectionState = 'connecting' | 'online' | 'disconnected';
-type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'pvp' | 'bosses' | 'dungeons' | 'guildBosses' | 'worldEvents' | 'seasons' | 'leaderboard' | 'daily' | 'pets' | 'runes' | 'titles' | 'treasury' | 'shop' | 'guild' | 'guildChat' | 'battles' | 'chat';
+type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'pvp' | 'bosses' | 'dungeons' | 'guildBosses' | 'worldEvents' | 'seasons' | 'leaderboard' | 'daily' | 'pets' | 'runes' | 'titles' | 'treasury' | 'shop' | 'payments' | 'guild' | 'guildChat' | 'battles' | 'chat';
 
 const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'character', label: 'character' },
@@ -65,6 +66,7 @@ const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'titles', label: 'titles' },
   { id: 'treasury', label: 'guildTreasury' },
   { id: 'shop', label: 'shopInventory' },
+  { id: 'payments', label: 'payments' },
   { id: 'guild', label: 'guild' },
   { id: 'guildChat', label: 'guildChat' },
   { id: 'battles', label: 'recentBattles' },
@@ -299,6 +301,8 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
           <GuildTreasuryPanel state={state} onState={onState} hidden={activeSection !== 'treasury'} />
 
           <Shop state={state} onState={onState} hidden={activeSection !== 'shop'} />
+
+          <PaymentPanel hidden={activeSection !== 'payments'} />
 
           <section className="panel" hidden={activeSection !== 'guild'}>
             <h2>{t('guild')}</h2>

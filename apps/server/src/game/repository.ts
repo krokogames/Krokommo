@@ -5,6 +5,7 @@ import type {
   InventoryItem,
   Locale,
   MarketListing,
+  PaymentRecord,
   Player,
   PlayerSummary,
   ShopConfig,
@@ -59,4 +60,12 @@ export interface GameRepository {
   listGuildChatMessages(guildId: string, limit: number): Promise<ChatMessage[]>;
   getShopConfig(): Promise<ShopConfig | null>;
   saveShopConfig(config: ShopConfig): Promise<void>;
+  createPayment(payment: PaymentRecord): Promise<void>;
+  savePayment(payment: PaymentRecord): Promise<void>;
+  findPaymentById(id: string): Promise<PaymentRecord | null>;
+  findPaymentByProviderPaymentId(provider: PaymentRecord['provider'], providerPaymentId: string): Promise<PaymentRecord | null>;
+  listPaymentsByUserId(userId: string, limit?: number): Promise<PaymentRecord[]>;
+  listPayments(limit?: number): Promise<PaymentRecord[]>;
+  updatePaymentStatus(paymentId: string, providerPaymentId: string, status: 'failed' | 'cancelled'): Promise<PaymentRecord | null>;
+  completePayment(paymentId: string, providerPaymentId: string): Promise<{ payment: PaymentRecord; player: Player } | null>;
 }

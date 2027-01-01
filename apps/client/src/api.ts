@@ -3,9 +3,13 @@ import type {
   BattleRecord,
   ChatMessage,
   CreateGuildInput,
+  CreatePaymentInput,
+  CreatePaymentResponse,
   FightInput,
   GameState,
   LoginInput,
+  PaymentOptions,
+  PaymentRecord,
   RegisterInput,
   ShopConfig,
   UpgradeInput
@@ -58,6 +62,9 @@ export const api = {
   register: (input: RegisterInput) => request<AuthResponse>('/auth/register', { method: 'POST', body: input }),
   login: (input: LoginInput) => request<AuthResponse>('/auth/login', { method: 'POST', body: input }),
   getState: () => request<GameState>('/game/state'),
+  getPaymentOptions: () => request<PaymentOptions>('/payments/options'),
+  getPayments: () => request<{ payments: PaymentRecord[] }>('/payments'),
+  createPayment: (input: CreatePaymentInput) => request<CreatePaymentResponse>('/payments', { method: 'POST', body: input }),
   startTraining: () => request<{ state: GameState }>('/game/training/start', { method: 'POST' }),
   claimTraining: () => request<{ state: GameState; rewardXp: number; rewardGold: number }>('/game/training/claim', { method: 'POST' }),
   startTavernQuest: (questId: string) => request<{ state: GameState }>(`/game/tavern/quests/${questId}/start`, { method: 'POST' }),
@@ -106,5 +113,6 @@ export const api = {
 
 export const adminApi = {
   getConfig: () => request<ShopConfig>('/admin/config'),
-  saveConfig: (config: ShopConfig) => request<ShopConfig>('/admin/config', { method: 'PUT', body: config })
+  saveConfig: (config: ShopConfig) => request<ShopConfig>('/admin/config', { method: 'PUT', body: config }),
+  getPayments: () => request<{ payments: PaymentRecord[] }>('/admin/payments')
 };

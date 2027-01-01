@@ -1,9 +1,12 @@
+import { loadPaymentsConfig, type PaymentsConfig } from './payments/config.js';
+
 export interface Config {
   nodeEnv: string;
   port: number;
   clientUrl: string;
   jwtSecret: string;
   databaseUrl?: string;
+  payments?: PaymentsConfig;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -12,11 +15,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (nodeEnv === 'production' && jwtSecret === 'development-only-secret') {
     throw new Error('JWT_SECRET must be set in production.');
   }
+  const clientUrl = env.CLIENT_URL ?? 'http://localhost:5173';
+  const publicUrl = env.PUBLIC_URL || clientUrl;
   return {
     nodeEnv,
     port: Number(env.PORT ?? 3000),
-    clientUrl: env.CLIENT_URL ?? 'http://localhost:5173',
+    clientUrl,
     jwtSecret,
-    databaseUrl: env.DATABASE_URL || undefined
+    databaseUrl: env.DATABASE_URL || undefined,
+    payments: loadPaymentsConfig(env, clientUrl, publicUrl)
   };
 }
