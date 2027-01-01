@@ -27,7 +27,7 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Energy for dungeons and PvP with timed regeneration
 - Achievement-based player titles
 - Expanded item catalog with weapons, armor, helmets, gloves, belts and boots
-- Graphical item shop with inventory, equipment bonuses and a random rotation every five hours
+- Graphical item shop with inventory, equipment bonuses, drag-and-drop equipment slots, and a random rotation every five hours
 - Character preview showing the equipped weapon, armor and trinket
 - Admin panel at `/admin` for shop rotation, item catalog, training, tavern, arena and registration settings
 - One-hour training with XP and gold rewards; arena and tavern quests are blocked until rewards are claimed
