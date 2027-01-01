@@ -107,7 +107,10 @@ export class InMemoryRepository implements GameRepository {
         honor: player.honor,
         seasonId: player.season?.id ?? null,
         seasonWins: player.season?.wins ?? 0,
-        seasonHonor: player.season?.honor ?? 0
+        seasonHonor: player.season?.honor ?? 0,
+        worldEventId: player.worldEvent?.eventId ?? null,
+        worldEventDamage: player.worldEvent?.damage ?? 0,
+        worldEventClaimed: player.worldEvent?.claimed ?? false
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -145,6 +148,8 @@ export class InMemoryRepository implements GameRepository {
       ownerUserId: input.ownerUserId,
       warsWon: 0,
       warsLost: 0,
+      treasuryGold: 0,
+      treasuryLevel: 0,
       guildBoss: null,
       createdAt: new Date().toISOString()
     };

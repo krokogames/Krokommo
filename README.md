@@ -20,6 +20,11 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Weekly arena seasons with PvP statistics, leaderboards and top-three rewards
 - Shared guild boss encounters with persistent HP and guild rewards
 - Unlockable pets with equippable attack, defense and health bonuses
+- Guild treasury contributions with shared guild boss damage bonuses
+- Daily world events with global progress and contributor rewards
+- Runes for permanent equipment stat bonuses
+- Energy for dungeons and PvP with timed regeneration
+- Achievement-based player titles
 - Expanded item catalog with weapons, armor, helmets, gloves, belts and boots
 - Graphical item shop with inventory, equipment bonuses and a random rotation every five hours
 - Character preview showing the equipped weapon, armor and trinket

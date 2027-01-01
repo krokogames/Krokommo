@@ -166,6 +166,34 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     res.json(await service.fightGuildBoss((req as AuthRequest).userId, req.params.bossId));
   }));
 
+  app.post('/api/game/world-events/:eventId/fight', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.fightWorldEvent((req as AuthRequest).userId, req.params.eventId));
+  }));
+
+  app.post('/api/game/world-events/claim', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.claimWorldEventReward((req as AuthRequest).userId));
+  }));
+
+  app.post('/api/game/guild/treasury/contribute', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.contributeGuild((req as AuthRequest).userId, req.body?.amount ?? 0));
+  }));
+
+  app.post('/api/game/guild/treasury/upgrade', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.upgradeGuildTreasury((req as AuthRequest).userId));
+  }));
+
+  app.post('/api/game/runes/:runeId/apply', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.applyRune((req as AuthRequest).userId, req.params.runeId, req.body?.inventoryItemId ?? ''));
+  }));
+
+  app.post('/api/game/titles/:titleId/equip', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.equipTitle((req as AuthRequest).userId, req.params.titleId));
+  }));
+
+  app.post('/api/game/titles/unequip', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.unequipTitle((req as AuthRequest).userId));
+  }));
+
   app.post('/api/game/pets/:petId/unlock', requireAuth, asyncRoute(async (req, res) => {
     res.json(await service.unlockPet((req as AuthRequest).userId, req.params.petId));
   }));

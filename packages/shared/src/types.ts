@@ -25,6 +25,9 @@ export interface PlayerSummary {
   seasonId: string | null;
   seasonWins: number;
   seasonHonor: number;
+  worldEventId: string | null;
+  worldEventDamage: number;
+  worldEventClaimed: boolean;
 }
 
 export interface TrainingSession {
@@ -269,6 +272,78 @@ export interface GuildBossView {
   state: GuildBossState | null;
 }
 
+export interface WorldEventPeriod {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface WorldEventDefinition {
+  id: string;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  bossId: string;
+  targetDamage: number;
+  rewardGold: number;
+  rewardXp: number;
+  rewardHonor: number;
+}
+
+export interface PlayerWorldEventState {
+  eventId: string;
+  damage: number;
+  claimed: boolean;
+}
+
+export interface WorldEventState {
+  period: WorldEventPeriod;
+  definition: WorldEventDefinition;
+  progress: number;
+  completed: boolean;
+  playerContribution: number;
+  claimed: boolean;
+  canClaim: boolean;
+}
+
+export type RuneStat = 'attack' | 'defense' | 'maxHealth';
+
+export interface RuneDefinition {
+  id: string;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  stat: RuneStat;
+  bonus: number;
+  cost: number;
+}
+
+export interface EnergyState {
+  current: number;
+  max: number;
+  updatedAt: string;
+}
+
+export interface TitleRequirement {
+  level?: number;
+  pvpWins?: number;
+  honor?: number;
+  bossWins?: number;
+  dungeons?: number;
+  requireGuild?: boolean;
+}
+
+export interface TitleDefinition {
+  id: string;
+  name: Record<Locale, string>;
+  description: Record<Locale, string>;
+  requirement: TitleRequirement;
+}
+
+export interface TitleView {
+  definition: TitleDefinition;
+  unlocked: boolean;
+  equipped: boolean;
+}
+
 export type DailyTaskType = 'battle' | 'craft' | 'mission';
 
 export interface DailyTaskDefinition {
@@ -311,6 +386,7 @@ export interface Player {
   attack: number;
   defense: number;
   guildId: string | null;
+  guildContribution: number;
   storyChapterIndex: number;
   bossWins: Record<string, number>;
   pvpWins: number;
@@ -319,6 +395,9 @@ export interface Player {
   dungeonRuns: DungeonRun[];
   pets: PetState;
   season: PlayerSeasonState | null;
+  worldEvent: PlayerWorldEventState | null;
+  energy: EnergyState | null;
+  titleId: string | null;
   training: TrainingSession | null;
   tavernQuests: TavernQuest[];
   missions: Mission[];
@@ -334,6 +413,8 @@ export interface Guild {
   ownerUserId: string;
   warsWon: number;
   warsLost: number;
+  treasuryGold: number;
+  treasuryLevel: number;
   guildBoss: GuildBossState | null;
   createdAt: string;
 }
@@ -399,6 +480,7 @@ export interface InventoryItem {
   id: string;
   playerId: string;
   itemId: string;
+  runeId: string | null;
   equipped: boolean;
   marketListed: boolean;
   acquiredAt: string;
@@ -436,6 +518,9 @@ export interface GameState {
   season: SeasonState;
   guildBosses: GuildBossView[];
   pets: PetView[];
+  worldEvent: WorldEventState;
+  runes: RuneDefinition[];
+  titles: TitleView[];
   inventory: InventoryItem[];
   items: ItemDefinition[];
   shopRotationHours: number;

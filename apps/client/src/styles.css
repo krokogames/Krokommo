@@ -669,7 +669,15 @@ label {
 .guild-boss-panel .notice,
 .guild-boss-panel .error-banner,
 .pets-panel .notice,
-.pets-panel .error-banner {
+.pets-panel .error-banner,
+.treasury-panel .notice,
+.treasury-panel .error-banner,
+.world-event-panel .notice,
+.world-event-panel .error-banner,
+.runes-panel .notice,
+.runes-panel .error-banner,
+.titles-panel .notice,
+.titles-panel .error-banner {
   width: auto;
   margin: 0.5rem 0;
 }
@@ -795,9 +803,14 @@ label {
   color: var(--gold);
 }
 
-.guild-boss-card progress {
+.guild-boss-card progress,
+.world-event-card progress {
   width: 100%;
   height: 0.65rem;
+}
+
+.rune-actions {
+  flex-wrap: wrap;
 }
 
 .pet-card .owned-badge {

@@ -14,8 +14,12 @@ import { BossPanel } from './BossPanel.js';
 import { DailyPanel } from './DailyPanel.js';
 import { DungeonPanel } from './DungeonPanel.js';
 import { GuildBossPanel } from './GuildBossPanel.js';
+import { GuildTreasuryPanel } from './GuildTreasuryPanel.js';
 import { PetPanel } from './PetPanel.js';
+import { RunePanel } from './RunePanel.js';
 import { SeasonPanel } from './SeasonPanel.js';
+import { TitlePanel } from './TitlePanel.js';
+import { WorldEventPanel } from './WorldEventPanel.js';
 import { GuildChatPanel } from './GuildChatPanel.js';
 import { LeaderboardPanel } from './LeaderboardPanel.js';
 import { CharacterPreview } from './CharacterPreview.js';
@@ -36,7 +40,7 @@ interface GameScreenProps {
 }
 
 type ConnectionState = 'connecting' | 'online' | 'disconnected';
-type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'pvp' | 'bosses' | 'dungeons' | 'guildBosses' | 'seasons' | 'leaderboard' | 'daily' | 'pets' | 'shop' | 'guild' | 'guildChat' | 'battles' | 'chat';
+type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'pvp' | 'bosses' | 'dungeons' | 'guildBosses' | 'worldEvents' | 'seasons' | 'leaderboard' | 'daily' | 'pets' | 'runes' | 'titles' | 'treasury' | 'shop' | 'guild' | 'guildChat' | 'battles' | 'chat';
 
 const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'character', label: 'character' },
@@ -52,10 +56,14 @@ const gameSections: { id: GameSection; label: TranslationKey }[] = [
   { id: 'bosses', label: 'bossArena' },
   { id: 'dungeons', label: 'dungeons' },
   { id: 'guildBosses', label: 'guildBosses' },
+  { id: 'worldEvents', label: 'worldEvents' },
   { id: 'seasons', label: 'arenaSeasons' },
   { id: 'leaderboard', label: 'leaderboard' },
   { id: 'daily', label: 'dailyMissions' },
   { id: 'pets', label: 'pets' },
+  { id: 'runes', label: 'runes' },
+  { id: 'titles', label: 'titles' },
+  { id: 'treasury', label: 'guildTreasury' },
   { id: 'shop', label: 'shopInventory' },
   { id: 'guild', label: 'guild' },
   { id: 'guildChat', label: 'guildChat' },
@@ -87,6 +95,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
     client.on(gameEvents.battle, refresh);
     client.on(gameEvents.story, refresh);
     client.on(gameEvents.market, refresh);
+    client.on(gameEvents.worldEvent, refresh);
     return () => {
       client.close();
     };
@@ -214,6 +223,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
               <div><dt>{t('xp')}</dt><dd>{player.xp}</dd></div>
               <div><dt>{t('gold')}</dt><dd>{player.gold}</dd></div>
               <div><dt>{t('honor')}</dt><dd>{player.honor}</dd></div>
+              <div><dt>{t('energy')}</dt><dd>{player.energy?.current ?? 0}/{player.energy?.max ?? 100}</dd></div>
               <div><dt>{t('health')}</dt><dd>{player.health}/{player.maxHealth}</dd></div>
               <div><dt>{t('attack')}</dt><dd>{player.attack}</dd></div>
               <div><dt>{t('defense')}</dt><dd>{player.defense}</dd></div>
@@ -272,6 +282,8 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
 
           <GuildBossPanel state={state} onState={onState} hidden={activeSection !== 'guildBosses'} />
 
+          <WorldEventPanel state={state} onState={onState} hidden={activeSection !== 'worldEvents'} />
+
           <SeasonPanel state={state} onState={onState} hidden={activeSection !== 'seasons'} />
 
           <LeaderboardPanel state={state} hidden={activeSection !== 'leaderboard'} />
@@ -279,6 +291,12 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
           <DailyPanel state={state} onState={onState} hidden={activeSection !== 'daily'} />
 
           <PetPanel state={state} onState={onState} hidden={activeSection !== 'pets'} />
+
+          <RunePanel state={state} onState={onState} hidden={activeSection !== 'runes'} />
+
+          <TitlePanel state={state} onState={onState} hidden={activeSection !== 'titles'} />
+
+          <GuildTreasuryPanel state={state} onState={onState} hidden={activeSection !== 'treasury'} />
 
           <Shop state={state} onState={onState} hidden={activeSection !== 'shop'} />
 
