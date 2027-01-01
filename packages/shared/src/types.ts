@@ -380,6 +380,7 @@ export interface Player {
   level: number;
   xp: number;
   gold: number;
+  rubies: number;
   honor: number;
   health: number;
   maxHealth: number;
@@ -460,6 +461,7 @@ export interface ItemDefinition {
   description: Record<Locale, string>;
   icon: string;
   price: number;
+  rubyPrice?: number;
   attackBonus: number;
   defenseBonus: number;
   maxHealthBonus: number;

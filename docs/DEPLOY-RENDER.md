@@ -64,6 +64,8 @@ Volitelně lze nastavit `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL`, `GOPAY_RETURN_
 
 V admin panelu na `/admin` lze po aplikaci migrace zapnout nebo vypnout již nakonfigurované providery a upravit odměny balíčků. `PAYPAL_ENABLED` a `GOPAY_ENABLED` nastavují výchozí stav při prvním spuštění; pozdější změny v admin panelu se ukládají do databáze. Credentials, webhook URL a sandbox/produkční režim se v admin panelu nemění. Změna odměny balíčku neovlivní platby, které už byly vytvořeny.
 
+Rubínové balíčky používají stejné ověřené PayPal/GoPay platby jako zlaté balíčky. Předmět lze v obchodě koupit za zlato nebo rubíny; volitelné `rubyPrice` v JSON předmětu přepíše výchozí přepočet ze zlaté ceny. Trénink lze předčasně dokončit za 5 rubínů a úkol v hospodě za 3 rubíny. Odměny a item dropy se stále vyzvedávají obvyklým claim/complete akcemi. Migrace `028_premium_rubies` přidá zůstatek rubínů a typ odměny plateb; ostré rubínové platby zůstávají vypnuté do nastavení provider credentials.
+
 Pro PayPal nastav webhook `https://krokommo.onrender.com/api/payments/webhooks/paypal` a událost `PAYMENT.CAPTURE.COMPLETED`. Pro GoPay nastav notification URL `https://krokommo.onrender.com/api/payments/webhooks/gopay`. Webhook URL musí být veřejná HTTPS adresa nasazené služby; z vývojového sandboxu se žádný tunnel nevytváří.
 
 Po sloučení změn spusť migraci v Render shellu nebo lokálně s nastaveným `DATABASE_URL`:

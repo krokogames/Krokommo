@@ -224,6 +224,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
               <div><dt>{t('level')}</dt><dd>{player.level}</dd></div>
               <div><dt>{t('xp')}</dt><dd>{player.xp}</dd></div>
               <div><dt>{t('gold')}</dt><dd>{player.gold}</dd></div>
+              <div><dt>{t('rubies')}</dt><dd>{player.rubies}</dd></div>
               <div><dt>{t('honor')}</dt><dd>{player.honor}</dd></div>
               <div><dt>{t('energy')}</dt><dd>{player.energy?.current ?? 0}/{player.energy?.max ?? 100}</dd></div>
               <div><dt>{t('health')}</dt><dd>{player.health}/{player.maxHealth}</dd></div>

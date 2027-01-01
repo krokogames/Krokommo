@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import type {
-  PaymentOptions,
+import {
+  getPaymentReward,
+  type PaymentOptions,
   PaymentProvider,
   PaymentStatus,
   TranslationKey
@@ -78,16 +79,21 @@ export function PaymentPanel({ hidden = false }: { hidden?: boolean }) {
             <div key={provider}>
               <h3>{t(provider)}</h3>
               <div className="button-row">
-                {options.packages.map((paymentPackage) => (
-                  <button
-                    key={paymentPackage.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void createPayment(provider, paymentPackage.id)}
-                  >
-                    {t('buyPackage', { amount: paymentPackage.amountCzk, gold: paymentPackage.goldReward })}
-                  </button>
-                ))}
+                {options.packages.map((paymentPackage) => {
+                  const reward = getPaymentReward(paymentPackage);
+                  return (
+                    <button
+                      key={paymentPackage.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void createPayment(provider, paymentPackage.id)}
+                    >
+                      {reward.currency === 'rubies'
+                        ? t('buyRubyPackage', { amount: paymentPackage.amountCzk, rubies: reward.amount })
+                        : t('buyPackage', { amount: paymentPackage.amountCzk, gold: reward.amount })}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -107,13 +113,16 @@ export function PaymentPanel({ hidden = false }: { hidden?: boolean }) {
       </div>
       {options && options.payments.length > 0 && (
         <ul className="battle-list">
-          {options.payments.slice(0, 10).map((payment) => (
-            <li key={payment.id}>
-              <strong>{t(payment.provider)}</strong>
-              <span>{payment.amountCzk} CZK · +{payment.goldReward} {t('gold')}</span>
-              <small>{t(statusKeys[payment.status])}</small>
-            </li>
-          ))}
+          {options.payments.slice(0, 10).map((payment) => {
+            const reward = getPaymentReward(payment);
+            return (
+              <li key={payment.id}>
+                <strong>{t(payment.provider)}</strong>
+                <span>{payment.amountCzk} CZK · +{reward.amount} {t(reward.currency === 'rubies' ? 'rubies' : 'gold')}</span>
+                <small>{t(statusKeys[payment.status])}</small>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

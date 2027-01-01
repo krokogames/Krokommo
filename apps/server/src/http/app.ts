@@ -293,12 +293,20 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     res.json(await service.claimTraining((req as AuthRequest).userId));
   }));
 
+  app.post('/api/game/training/skip', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.skipTraining((req as AuthRequest).userId));
+  }));
+
   app.post('/api/game/tavern/quests/:questId/start', requireAuth, asyncRoute(async (req, res) => {
     res.json(await service.startTavernQuest((req as AuthRequest).userId, req.params.questId));
   }));
 
   app.post('/api/game/tavern/quests/:questId/complete', requireAuth, asyncRoute(async (req, res) => {
     res.json(await service.completeTavernQuest((req as AuthRequest).userId, req.params.questId));
+  }));
+
+  app.post('/api/game/tavern/quests/:questId/skip', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await service.skipTavernQuest((req as AuthRequest).userId, req.params.questId));
   }));
 
   app.post('/api/game/fight', requireAuth, asyncRoute(async (req, res) => {
@@ -310,7 +318,11 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
   }));
 
   app.post('/api/game/shop/buy', requireAuth, asyncRoute(async (req, res) => {
-    res.json(await service.buyItem((req as AuthRequest).userId, req.body?.itemId ?? ''));
+    res.json(await service.buyItem(
+      (req as AuthRequest).userId,
+      req.body?.itemId ?? '',
+      req.body?.currency ?? 'gold'
+    ));
   }));
 
   app.post('/api/game/inventory/:inventoryItemId/equip', requireAuth, asyncRoute(async (req, res) => {

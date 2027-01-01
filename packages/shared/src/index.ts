@@ -20,3 +20,4 @@ export * from './tavern.js';
 export * from './tournaments.js';
 export * from './i18n.js';
 export * from './payments.js';
+export * from './premium.js';
