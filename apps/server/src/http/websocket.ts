@@ -2,7 +2,6 @@ import { gameEvents } from '@krokommo/shared';
 import type { Server } from 'socket.io';
 import type { GameService } from '../game/service.js';
 import { verifyToken } from '../security.js';
-import { createRateLimiter, webSocketRateLimit } from './rateLimit.js';
 
 export function setupWebsocket(io: Server, service: GameService, jwtSecret: string): void {
   service.events.on('battle', ({ userId, battle }) => {
@@ -36,15 +35,6 @@ export function setupWebsocket(io: Server, service: GameService, jwtSecret: stri
   });
 
   io.on('connection', (socket) => {
-    const isRequestAllowed = createRateLimiter(webSocketRateLimit);
-    socket.use((_event, next) => {
-      if (!isRequestAllowed(socket.id)) {
-        socket.emit('action:error', { error: 'rateLimitExceeded' });
-        return;
-      }
-      next();
-    });
-
     const userId = socket.data.userId as string;
     void socket.join(`user:${userId}`);
     void service.getState(userId).then((state) => {

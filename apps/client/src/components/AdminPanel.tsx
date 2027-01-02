@@ -261,7 +261,6 @@ export function AdminPanel() {
                       general: securityOverview.rateLimits.general,
                       auth: securityOverview.rateLimits.auth,
                       apiKey: securityOverview.rateLimits.apiKey,
-                      webSocket: securityOverview.rateLimits.webSocket,
                       window: securityOverview.rateLimits.windowSeconds
                     })}</dd>
                   </div>

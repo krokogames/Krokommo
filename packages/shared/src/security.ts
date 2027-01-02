@@ -16,7 +16,6 @@ export interface AdminSecurityOverview {
     general: number;
     auth: number;
     apiKey: number;
-    webSocket: number;
     storage: 'memory';
   };
   securityHeaders: string[];

@@ -9,7 +9,7 @@ import { HttpError } from '../errors.js';
 import type { GameService } from '../game/service.js';
 import { PaymentService } from '../payments/service.js';
 import { verifyToken } from '../security.js';
-import { rateLimit, webSocketRateLimit } from './rateLimit.js';
+import { rateLimit } from './rateLimit.js';
 
 interface AuthRequest extends Request {
   userId: string;
@@ -158,7 +158,6 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
         general: generalRateLimitMax,
         auth: authRateLimitMax,
         apiKey: apiKeyRateLimitMax,
-        webSocket: webSocketRateLimit.max,
         storage: 'memory'
       },
       securityHeaders: securityHeaders.map(([name, value]) => `${name}: ${value}`),
