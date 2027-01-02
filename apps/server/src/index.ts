@@ -33,7 +33,8 @@ async function main(): Promise<void> {
   const app = createApp(service, config, clientDistPath, paymentService, apiKeyService);
   const server = createServer(app);
   const io = new Server(server, {
-    cors: { origin: config.clientUrl, credentials: true }
+    cors: { origin: config.clientUrl, credentials: true },
+    maxHttpBufferSize: 16 * 1024
   });
   setupWebsocket(io, service, config.jwtSecret);
 

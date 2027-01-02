@@ -47,8 +47,10 @@ Otevřete http://localhost:5173. API běží na http://localhost:3000. Bez `DATA
 Pro trvalé lokální úložiště:
 
 ```bash
+export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+export JWT_SECRET="$(openssl rand -hex 32)"
 docker compose up -d postgres
-export DATABASE_URL=postgresql://kroko:kroko@localhost:5432/krokommo
+export DATABASE_URL="postgresql://kroko:${POSTGRES_PASSWORD}@localhost:5432/krokommo"
 npm run db:migrate
 npm run dev
 ```
@@ -57,7 +59,8 @@ npm run dev
 
 ```bash
 cp .env.example .env
-export JWT_SECRET=nahrad-dlouhym-náhodným-tajným-řetězcem
+export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+export JWT_SECRET="$(openssl rand -hex 32)"
 docker compose up --build
 ```
 
@@ -104,5 +107,7 @@ npm audit --audit-level=high
 ```
 
 ## Produkční roadmapa
+
+Viz [checklist komerčního release](COMMERCIAL-RELEASE.md) pro výsledky auditu a zbývající produkční a distribuční kroky.
 
 Současný vertikální řez zavádí hlavní architekturu. Před veřejným spuštěním MMO doplňte ověření e-mailu, sdílený rate limiting a Redis pro relace a fronty, horizontální škálování, moderaci, analytiku, zálohování a kompletní bezpečnostní audit.

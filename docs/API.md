@@ -79,14 +79,17 @@ Odpověď neobsahuje JWT secret, hash hesel, API secrety ani jejich hash, plateb
 | Obecné API routy | 240 požadavků na IP za minutu |
 | `/api/auth` | 30 požadavků na IP za minutu |
 | Jeden API klíč | 60 požadavků na klíč za minutu |
+| WebSocket události | 30 událostí na socket za minutu |
 
-Při překročení limitu server vrátí HTTP `429`:
+Při překročení HTTP limitu server vrátí HTTP `429`:
 
 ```json
 {"error":"rateLimitExceeded"}
 ```
 
-Limit je v této verzi v paměti jednoho serverového procesu. Pro více instancí je potřeba sdílený limiter, například Redis.
+Při překročení WebSocket limitu klient obdrží událost `action:error` s tělem `{"error":"rateLimitExceeded"}`.
+
+Limit je v této verzi v paměti jednoho serverového procesu. Pro více instancí je potřeba sdílený limiter, například Redis. WebSocket navíc omezuje velikost příchozí zprávy na 16 KiB.
 
 ## Bezpečnostní hlavičky a pravidla
 
