@@ -9,6 +9,7 @@ Tento dokument popisuje přípravu zdrojového kódu Krokommo k komerční distr
 - Docker Compose neobsahuje výchozí databázové heslo ani výchozí JWT secret; obě hodnoty jsou povinné environment variables.
 - WebSocket omezuje příchozí události na 30 za socket za minutu a velikost zprávy na 16 KiB.
 - Admin panel obsahuje read-only přehled zabezpečení bez secretů a hashů.
+- Lokální mock E2E testy pokrývají HTTP tok PayPal a GoPay, duplicitní notifikace, neplatný webhook a nesoulad částky; skutečná provider API se nevolá.
 
 ## Obsah komerčního balíčku
 
@@ -23,7 +24,7 @@ Tento dokument popisuje přípravu zdrojového kódu Krokommo k komerční distr
 - [ ] Nastavit produkční doménu, HTTPS a vhodný placený hosting plán; výchozí Render konfigurace používá free plán a ukázkovou doménu.
 - [ ] Nastavit silný `JWT_SECRET` a trvalé `DATABASE_URL` v zabezpečeném secret store nebo hosting dashboardu.
 - [ ] Nastavit PayPal a GoPay credentials a veřejné HTTPS webhook URL přímo u providerů a na nasazené službě.
-- [ ] Provést sandbox E2E testy plateb, duplikátních notifikací, zrušení a připsání odměn před ostrým provozem.
+- [ ] Provést sandbox E2E testy plateb u skutečných providerů, duplikátních notifikací, zrušení a připsání odměn před ostrým provozem; lokální mock testy tuto manuální kontrolu nenahrazují.
 - [ ] Nastavit zálohy a postup obnovy databáze.
 - [ ] Nastavit monitoring, logování a alarmování.
 - [ ] Pro více serverových instancí naplánovat sdílený rate limiter, například Redis; aktuální limiter je pouze v paměti procesu.
