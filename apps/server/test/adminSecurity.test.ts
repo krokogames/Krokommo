@@ -101,7 +101,6 @@ describe('admin security overview', () => {
           general: 240,
           auth: 30,
           apiKey: 60,
-          webSocket: 30,
           storage: 'memory'
         },
         securityHeaders: [

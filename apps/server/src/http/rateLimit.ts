@@ -1,51 +1,34 @@
 import type { Request, RequestHandler } from 'express';
 
-export const webSocketRateLimit = {
-  windowMs: 60_000,
-  max: 30
-};
-
-interface RateLimiterOptions {
+interface RateLimitOptions {
   windowMs: number;
   max: number;
-  now?: () => number;
+  key: (req: Request) => string;
 }
 
-export function createRateLimiter({ windowMs, max, now = Date.now }: RateLimiterOptions) {
+export function rateLimit({ windowMs, max, key }: RateLimitOptions): RequestHandler {
   const requests = new Map<string, { count: number; resetAt: number }>();
-  return (key: string): boolean => {
-    const timestamp = now();
+  return (req, res, next) => {
+    const now = Date.now();
     if (requests.size > 1000) {
       for (const [id, entry] of requests) {
-        if (entry.resetAt <= timestamp) {
+        if (entry.resetAt <= now) {
           requests.delete(id);
         }
       }
     }
-    const current = requests.get(key);
-    if (!current || current.resetAt <= timestamp) {
-      requests.set(key, { count: 1, resetAt: timestamp + windowMs });
-      return true;
+    const id = key(req);
+    const current = requests.get(id);
+    if (!current || current.resetAt <= now) {
+      requests.set(id, { count: 1, resetAt: now + windowMs });
+      next();
+      return;
     }
     if (current.count >= max) {
-      return false;
-    }
-    current.count += 1;
-    return true;
-  };
-}
-
-interface RateLimitOptions extends RateLimiterOptions {
-  key: (req: Request) => string;
-}
-
-export function rateLimit({ windowMs, max, key, now = Date.now }: RateLimitOptions): RequestHandler {
-  const isAllowed = createRateLimiter({ windowMs, max, now });
-  return (req, res, next) => {
-    if (!isAllowed(key(req))) {
       res.status(429).json({ error: 'rateLimitExceeded' });
       return;
     }
+    current.count += 1;
     next();
   };
 }

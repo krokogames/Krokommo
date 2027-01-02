@@ -60,10 +60,8 @@ Open http://localhost:5173. The API listens on http://localhost:3000. Without `D
 For persistent local storage:
 
 ```bash
-export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-export JWT_SECRET="$(openssl rand -hex 32)"
 docker compose up -d postgres
-export DATABASE_URL="postgresql://kroko:${POSTGRES_PASSWORD}@localhost:5432/krokommo"
+export DATABASE_URL=postgresql://kroko:kroko@localhost:5432/krokommo
 npm run db:migrate
 npm run dev
 ```
@@ -72,8 +70,7 @@ npm run dev
 
 ```bash
 cp .env.example .env
-export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-export JWT_SECRET="$(openssl rand -hex 32)"
+export JWT_SECRET=replace-with-a-long-random-secret
 docker compose up --build
 ```
 
@@ -145,7 +142,5 @@ npm audit --audit-level=high
 ```
 
 ## Production roadmap
-
-See the [commercial release checklist](docs/COMMERCIAL-RELEASE.md) for the security audit results and the remaining production and distribution steps.
 
 The current slice establishes the main architecture. Before a public MMO launch, add email verification, shared/Redis-backed rate limiting and sessions, horizontal scaling, moderation, analytics, backup procedures and a full security review.
