@@ -1,5 +1,8 @@
 import type {
   AdminPaymentSettings,
+  ApiKeyRecord,
+  CreatedApiKey,
+  CreateApiKeyInput,
   AuthResponse,
   BattleRecord,
   ChatMessage,
@@ -66,6 +69,9 @@ export const api = {
   getState: () => request<GameState>('/game/state'),
   getPaymentOptions: () => request<PaymentOptions>('/payments/options'),
   getPayments: () => request<{ payments: PaymentRecord[] }>('/payments'),
+  getApiKeys: () => request<{ keys: ApiKeyRecord[] }>('/security/api-keys'),
+  createApiKey: (input: CreateApiKeyInput) => request<CreatedApiKey>('/security/api-keys', { method: 'POST', body: input }),
+  revokeApiKey: (keyId: string) => request<ApiKeyRecord>(`/security/api-keys/${keyId}`, { method: 'DELETE' }),
   createPayment: (input: CreatePaymentInput) => request<CreatePaymentResponse>('/payments', { method: 'POST', body: input }),
   startTraining: () => request<{ state: GameState }>('/game/training/start', { method: 'POST' }),
   claimTraining: () => request<{ state: GameState; rewardXp: number; rewardGold: number }>('/game/training/claim', { method: 'POST' }),

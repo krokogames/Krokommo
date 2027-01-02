@@ -1,4 +1,5 @@
 import type {
+  ApiKeyRecord,
   BattleRecord,
   ChatMessage,
   Guild,
@@ -29,6 +30,10 @@ export interface CreateGuildData {
   tag: string;
   description: string;
   ownerUserId: string;
+}
+
+export interface StoredApiKey extends ApiKeyRecord {
+  keyHash: string;
 }
 
 export interface GameRepository {
@@ -72,4 +77,10 @@ export interface GameRepository {
   completePayment(paymentId: string, providerPaymentId: string): Promise<{ payment: PaymentRecord; player: Player } | null>;
   getPaymentSettings(): Promise<PaymentSettings | null>;
   savePaymentSettings(settings: PaymentSettings): Promise<void>;
+  createApiKey(key: StoredApiKey): Promise<void>;
+  findApiKeyByHash(keyHash: string): Promise<StoredApiKey | null>;
+  findApiKeyById(id: string): Promise<StoredApiKey | null>;
+  listApiKeysByUserId(userId: string): Promise<StoredApiKey[]>;
+  revokeApiKey(id: string, userId: string, revokedAt: string): Promise<StoredApiKey | null>;
+  touchApiKey(id: string, lastUsedAt: string): Promise<void>;
 }

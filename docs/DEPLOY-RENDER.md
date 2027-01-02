@@ -66,6 +66,8 @@ V admin panelu na `/admin` lze po aplikaci migrace zapnout nebo vypnout již nak
 
 Rubínové balíčky používají stejné ověřené PayPal/GoPay platby jako zlaté balíčky. Předmět lze v obchodě koupit za zlato nebo rubíny; volitelné `rubyPrice` v JSON předmětu přepíše výchozí přepočet ze zlaté ceny. Trénink lze předčasně dokončit za 5 rubínů a úkol v hospodě za 3 rubíny. Odměny a item dropy se stále vyzvedávají obvyklým claim/complete akcemi. Migrace `028_premium_rubies` přidá zůstatek rubínů a typ odměny plateb; ostré rubínové platby zůstávají vypnuté do nastavení provider credentials.
 
+Pro externí herní integrace lze v menu **API a zabezpečení** vytvořit vlastní API klíče s scopes `game:read` a `game:write`. Secret se zobrazí pouze jednou a databáze ukládá jeho hash. API klíče fungují pouze pro `/api/game`; admin, platby, správa klíčů a WebSocket vyžadují JWT. Migrace `029_api_keys` přidá tabulku klíčů. Kompletní route, rate limity a bezpečnostní pravidla jsou v [API.md](API.md).
+
 Pro PayPal nastav webhook `https://krokommo.onrender.com/api/payments/webhooks/paypal` a událost `PAYMENT.CAPTURE.COMPLETED`. Pro GoPay nastav notification URL `https://krokommo.onrender.com/api/payments/webhooks/gopay`. Webhook URL musí být veřejná HTTPS adresa nasazené služby; z vývojového sandboxu se žádný tunnel nevytváří.
 
 Po sloučení změn spusť migraci v Render shellu nebo lokálně s nastaveným `DATABASE_URL`:

@@ -13,6 +13,7 @@ This repository contains a complete playable vertical slice and an MMO architect
 ## Features
 
 - Registration and login with scrypt password hashing and JWT sessions
+- Scoped API keys with hashed storage, revocation, per-key rate limiting, and complete API documentation
 - Player statistics, training, PvE arena battles and PvP-ready battle records
 - Gold, XP, honor, levels and stat upgrades
 - Premium rubies with verified PayPal/GoPay packages, ruby-priced shop items, and ruby-powered training/tavern timer skips
@@ -27,7 +28,7 @@ This repository contains a complete playable vertical slice and an MMO architect
 - Energy for dungeons and PvP with timed regeneration
 - Achievement-based player titles
 - Expanded item catalog with weapons, armor, helmets, gloves, belts and boots
-- Graphical item shop with inventory, equipment bonuses, drag-and-drop equipment slots, and a random rotation every five hours
+- Graphical item shop with inventory, equipment bonuses, comparison tooltips, drag-and-drop and touch-friendly equipment slots, and a random rotation every five hours
 - Character preview showing the equipped weapon, armor and trinket
 - Admin panel at `/admin` for shop rotation, item catalog, training, tavern, arena and registration settings
 - One-hour training with XP and gold rewards; arena and tavern quests are blocked until rewards are claimed
@@ -108,7 +109,7 @@ Open http://localhost:8080. Compose starts PostgreSQL, the API server and the ng
 | GET | `/api/chat` | Load recent chat messages |
 | GET | `/api/content/story` | Load localized story chapters |
 
-Authenticated routes require `Authorization: Bearer <token>`. Socket.IO accepts the same JWT in `auth.token`.
+Authenticated routes require `Authorization: Bearer <token>`. Socket.IO accepts the same JWT in `auth.token`. See the [complete API and security documentation](docs/API.md) for API keys, scopes, rate limits, errors, and all routes.
 
 ## Project structure
 
@@ -142,4 +143,4 @@ npm audit --audit-level=high
 
 ## Production roadmap
 
-The current slice establishes the main architecture. Before a public MMO launch, add rate limiting, email verification, Redis-backed sessions and queues, horizontal scaling, moderation, analytics, backup procedures and a full security review.
+The current slice establishes the main architecture. Before a public MMO launch, add email verification, shared/Redis-backed rate limiting and sessions, horizontal scaling, moderation, analytics, backup procedures and a full security review.

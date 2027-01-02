@@ -13,11 +13,12 @@ Tento repozitář obsahuje kompletní hratelný vertikální řez a architekturu
 ## Funkce
 
 - Registrace a přihlášení s hashováním hesel scrypt a JWT relacemi
+- Vlastní API klíče se scoped oprávněními, hashed úložištěm, zrušením a rate limitem; dokumentace je v [API.md](API.md)
 - Statistiky hráče, cvičení, PvE arénové souboje a připravenost na PvP
 - Zlato, XP, čest, úrovně a vylepšení statistik
 - Vytváření gild
 - Rozšířený katalog se zbraněmi, brněním, helmami, rukavicemi, opasky a botami
-- Grafický obchod s inventářem, bonusy a náhodnou rotací každé 5 hodin
+- Grafický obchod s inventářem, bonusy, porovnáním předmětů, drag-and-drop a dotykovým equipováním a náhodnou rotací každé 5 hodin
 - Grafická postava zobrazující vybavenou zbraň, brnění a amulet
 - Admin panel na `/admin` pro nastavení rotace obchodu, katalogu, tréninku, hospody, arény a registrace
 - Hodinový tréning s odměnou XP a zlata; aréna a úkoly v hospodě jsou zablokované do vyzvednutí odměny
@@ -104,4 +105,4 @@ npm audit --audit-level=high
 
 ## Produkční roadmapa
 
-Současný vertikální řez zavádí hlavní architekturu. Před veřejným spuštěním MMO doplňte rate limiting, ověření e-mailu, Redis pro relace a fronty, horizontální škálování, moderaci, analytiku, zálohování a kompletní bezpečnostní audit.
+Současný vertikální řez zavádí hlavní architekturu. Před veřejným spuštěním MMO doplňte ověření e-mailu, sdílený rate limiting a Redis pro relace a fronty, horizontální škálování, moderaci, analytiku, zálohování a kompletní bezpečnostní audit.

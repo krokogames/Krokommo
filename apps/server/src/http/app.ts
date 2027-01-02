@@ -2,15 +2,18 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { isLocale, storyChapters, type CreatePaymentInput, type PaymentSettings } from '@krokommo/shared';
+import { isLocale, storyChapters, type CreatePaymentInput, type PaymentSettings, type ApiKeyScope, type CreateApiKeyInput } from '@krokommo/shared';
+import type { ApiKeyService } from '../apiKeys.js';
 import type { Config } from '../config.js';
 import { HttpError } from '../errors.js';
 import type { GameService } from '../game/service.js';
 import { PaymentService } from '../payments/service.js';
 import { verifyToken } from '../security.js';
+import { rateLimit } from './rateLimit.js';
 
 interface AuthRequest extends Request {
   userId: string;
+  apiKeyId?: string;
 }
 
 interface RawBodyRequest extends Request {
@@ -25,9 +28,16 @@ function asyncRoute(handler: AsyncHandler) {
   };
 }
 
-export function createApp(service: GameService, config: Config, clientDistPath?: string, paymentService?: PaymentService) {
+export function createApp(service: GameService, config: Config, clientDistPath?: string, paymentService?: PaymentService, apiKeyService?: ApiKeyService) {
   const app = express();
   app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
   app.use(cors({ origin: config.clientUrl, credentials: true }));
   app.use(express.json({
     limit: '20kb',
@@ -36,19 +46,54 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     }
   }));
 
+  app.use('/api', rateLimit({
+    windowMs: 60_000,
+    max: 240,
+    key: (req) => req.ip || req.socket.remoteAddress || 'unknown'
+  }));
+  app.use('/api/auth', rateLimit({
+    windowMs: 60_000,
+    max: 30,
+    key: (req) => req.ip || req.socket.remoteAddress || 'unknown'
+  }));
+
+  const apiKeyRateLimit = rateLimit({
+    windowMs: 60_000,
+    max: 60,
+    key: (req) => (req as AuthRequest).apiKeyId ?? 'unknown'
+  });
+
   const requireAuth = (req: Request, res: Response, next: NextFunction) => {
     const header = req.headers.authorization;
-    if (!header?.startsWith('Bearer ')) {
-      res.status(401).json({ error: 'invalidCredentials' });
+    if (header?.startsWith('Bearer ')) {
+      try {
+        const payload = verifyToken(header.slice(7), config.jwtSecret);
+        (req as AuthRequest).userId = payload.userId;
+        next();
+      } catch {
+        res.status(401).json({ error: 'invalidCredentials' });
+      }
       return;
     }
-    try {
-      const payload = verifyToken(header.slice(7), config.jwtSecret);
-      (req as AuthRequest).userId = payload.userId;
-      next();
-    } catch {
-      res.status(401).json({ error: 'invalidCredentials' });
+    const secret = req.header('x-api-key');
+    if (secret && req.originalUrl.startsWith('/api/game/') && apiKeyService) {
+      void apiKeyService.authenticate(secret).then((principal) => {
+        if (!principal) {
+          res.status(401).json({ error: 'invalidCredentials' });
+          return;
+        }
+        const requiredScope: ApiKeyScope = req.method === 'GET' || req.method === 'HEAD' ? 'game:read' : 'game:write';
+        if (!principal.scopes.includes(requiredScope)) {
+          res.status(403).json({ error: 'insufficientScope' });
+          return;
+        }
+        (req as AuthRequest).userId = principal.userId;
+        (req as AuthRequest).apiKeyId = principal.keyId;
+        apiKeyRateLimit(req, res, next);
+      }).catch(next);
+      return;
     }
+    res.status(401).json({ error: 'invalidCredentials' });
   };
 
   const requireAdmin = (req: Request, res: Response, next: NextFunction) => {
@@ -79,6 +124,13 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     return paymentService;
   };
 
+  const requireApiKeyService = (): ApiKeyService => {
+    if (!apiKeyService) {
+      throw new HttpError(503, 'apiKeysUnavailable');
+    }
+    return apiKeyService;
+  };
+
   app.get('/api/admin/config', requireAdmin, asyncRoute(async (_req, res) => {
     res.json(await service.getAdminConfig());
   }));
@@ -98,6 +150,21 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
 
   app.put('/api/admin/payment-settings', requireAdmin, asyncRoute(async (req, res) => {
     res.json(await requirePaymentService().saveAdminPaymentSettings(req.body as PaymentSettings));
+  }));
+
+  app.get('/api/security/api-keys', requireAuth, asyncRoute(async (req, res) => {
+    res.json({ keys: await requireApiKeyService().list((req as AuthRequest).userId) });
+  }));
+
+  app.post('/api/security/api-keys', requireAuth, asyncRoute(async (req, res) => {
+    res.status(201).json(await requireApiKeyService().create(
+      (req as AuthRequest).userId,
+      req.body as CreateApiKeyInput
+    ));
+  }));
+
+  app.delete('/api/security/api-keys/:keyId', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await requireApiKeyService().revoke((req as AuthRequest).userId, req.params.keyId));
   }));
 
   app.get('/api/health', (_req, res) => {

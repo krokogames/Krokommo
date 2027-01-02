@@ -26,11 +26,11 @@ export async function verifyPassword(password: string, stored: string): Promise<
 }
 
 export function signToken(payload: TokenPayload, secret: string): string {
-  return jwt.sign(payload, secret, { expiresIn: 60 * 60 * 24 * 7 });
+  return jwt.sign(payload, secret, { algorithm: 'HS256', expiresIn: 60 * 60 * 24 * 7 });
 }
 
 export function verifyToken(token: string, secret: string): TokenPayload {
-  const decoded = jwt.verify(token, secret);
+  const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
   if (typeof decoded === 'string' || typeof decoded.userId !== 'string' || typeof decoded.username !== 'string') {
     throw new Error('Invalid token.');
   }

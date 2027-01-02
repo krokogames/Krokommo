@@ -2,6 +2,8 @@
 
 Tento dokument vysvětluje, jak je projekt Krokommo postavený a co dělají jeho hlavní funkce. Je psaný česky, aby bylo jednodušší se v kódu orientovat.
 
+Kompletní dokumentaci REST rout, API klíčů, scopes, rate limitů a bezpečnostních pravidel najdeš v [API.md](API.md).
+
 ## 1. Velký obrázek
 
 Projekt má tři hlavní části:
@@ -106,8 +108,10 @@ Jednoduše znovu exportuje vše z ostatních souborů shared balíčku. Ostatní
 
 - `hashPassword(password)`: heslo zahashuje pomocí scrypt a náhodné soli.
 - `verifyPassword(password, stored)`: ověří zadané heslo proti uloženému hashi.
-- `signToken(payload, secret)`: vytvoří JWT přihlašovací token.
+- `signToken(payload, secret)`: vytvoří JWT přihlašovací token algoritmem HS256.
 - `verifyToken(token, secret)`: ověří token a vrátí `userId` a `username`.
+- `ApiKeyService`: vytváří a ruší vlastní API klíče, ukládá pouze jejich SHA-256 hash a ověřuje scopes pro herní REST routy.
+- `rateLimit`: omezuje obecné API, přihlášení a jednotlivé API klíče.
 
 ### `src/game/engine.ts`
 
