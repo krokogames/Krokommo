@@ -1,6 +1,6 @@
 # Verification
 
-- `npm test`: 28 test files and 90 tests passed
+- `npm test`: 29 test files and 94 tests passed
 - `npm run typecheck`: server and client passed
 - `npm run build`: passed; Vite transformed 116 modules
 - `npm audit --audit-level=high`: 0 vulnerabilities
