@@ -72,6 +72,8 @@ Odpověď obsahuje bezpečný záznam klíče a jednorázový `secret`. Secret s
 
 Odpověď neobsahuje JWT secret, hash hesel, API secrety ani jejich hash, platební credentials, webhook IDs nebo URL. Správa vlastních API klíčů zůstává v hráčském SecurityPanelu; admin přehled nic nemění ani neruší.
 
+`GET /api/admin/payment-settings` vyžaduje admin JWT a vrací zapnuté providery, odměny balíčků a ne-secret nastavení providerů: PayPal `environment`, `returnUrl` a `cancelUrl`, GoPay `environment`, `returnUrl` a `notificationUrl`. `PUT /api/admin/payment-settings` tyto hodnoty validuje a ukládá. API credentials, client ID, webhook ID a GoID se z admin API neposílají ani nepersistují; konfiguruje je správce výhradně v environment proměnných. Starší klienti, kteří `providerSettings` neposílají, zachovají aktuální hodnoty.
+
 ## Rate limiting
 
 | Skupina | Limit |

@@ -62,7 +62,7 @@ V Render dashboardu web service nastav tyto environment variables:
 
 Volitelně lze nastavit `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL`, `GOPAY_RETURN_URL` a `GOPAY_NOTIFY_URL`. Výchozí návratové URL směřují na herní klienta.
 
-V admin panelu na `/admin` lze po aplikaci migrace zapnout nebo vypnout již nakonfigurované providery a upravit odměny balíčků. `PAYPAL_ENABLED` a `GOPAY_ENABLED` nastavují výchozí stav při prvním spuštění; pozdější změny v admin panelu se ukládají do databáze. Credentials, webhook URL a sandbox/produkční režim se v admin panelu nemění. Změna odměny balíčku neovlivní platby, které už byly vytvořeny.
+V admin panelu na `/admin` lze po aplikaci migrace zapnout nebo vypnout již nakonfigurované providery, upravit odměny balíčků a nastavit ne-secret parametry providerů. Pro PayPal lze změnit sandbox/live režim a return/cancel URL; pro GoPay test/production režim a return/notification URL. `PAYPAL_ENABLED` a `GOPAY_ENABLED` nastavují výchozí stav při prvním spuštění; pozdější změny v admin panelu se ukládají do databáze. API credentials, client ID, webhook ID a GoID se v admin panelu nezobrazují ani neukládají a zůstávají pouze v environment proměnných Render. Změna odměny balíčku neovlivní platby, které už byly vytvořeny.
 
 Rubínové balíčky používají stejné ověřené PayPal/GoPay platby jako zlaté balíčky. Předmět lze v obchodě koupit za zlato nebo rubíny; volitelné `rubyPrice` v JSON předmětu přepíše výchozí přepočet ze zlaté ceny. Trénink lze předčasně dokončit za 5 rubínů a úkol v hospodě za 3 rubíny. Odměny a item dropy se stále vyzvedávají obvyklým claim/complete akcemi. Migrace `028_premium_rubies` přidá zůstatek rubínů a typ odměny plateb; ostré rubínové platby zůstávají vypnuté do nastavení provider credentials.
 

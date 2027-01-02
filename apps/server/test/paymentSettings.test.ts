@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PaymentRecord } from '@krokommo/shared';
 import { InMemoryRepository } from '../src/game/memoryRepository.js';
 import { GameService } from '../src/game/service.js';
@@ -115,6 +115,115 @@ describe('admin payment settings', () => {
       ...current.settings,
       packages: current.settings.packages.map((item, index) => index === 0 ? { ...item, goldReward: -1 } : item)
     })).rejects.toMatchObject({ status: 400, code: 'invalidInput' });
+  });
+
+  it('normalizes old settings and persists only non-secret provider fields', async () => {
+    const repository = new InMemoryRepository();
+    await repository.savePaymentSettings({
+      providers: { paypal: true, gopay: false },
+      packages: []
+    });
+    const service = makeService(repository);
+    const current = await service.getAdminPaymentSettings();
+    expect(current.settings.providerSettings).toEqual({
+      paypal: {
+        environment: 'sandbox',
+        returnUrl: 'https://game.example/return',
+        cancelUrl: 'https://game.example/cancel'
+      },
+      gopay: {
+        environment: 'test',
+        returnUrl: 'https://game.example/return',
+        notificationUrl: 'https://game.example/api/payments/webhooks/gopay'
+      }
+    });
+    const saved = await service.saveAdminPaymentSettings({
+      ...current.settings,
+      providerSettings: {
+        ...current.settings.providerSettings,
+        paypal: {
+          ...current.settings.providerSettings.paypal,
+          environment: 'live',
+          returnUrl: 'https://game.example/paypal-return',
+          clientSecret: 'must-not-be-stored'
+        } as never
+      }
+    });
+    expect(saved.settings.providerSettings.paypal.environment).toBe('live');
+    expect(saved.settings.providerSettings.paypal.returnUrl).toBe('https://game.example/paypal-return');
+    expect(JSON.stringify(saved)).not.toContain('must-not-be-stored');
+    const persisted = await repository.getPaymentSettings();
+    expect(JSON.stringify(persisted)).not.toContain('must-not-be-stored');
+    expect(persisted?.providerSettings?.paypal).not.toHaveProperty('clientSecret');
+  });
+
+  it('keeps provider settings when an older client omits them', async () => {
+    const repository = new InMemoryRepository();
+    const service = makeService(repository);
+    const current = await service.getAdminPaymentSettings();
+    await service.saveAdminPaymentSettings({
+      ...current.settings,
+      providerSettings: {
+        ...current.settings.providerSettings,
+        gopay: { ...current.settings.providerSettings.gopay, environment: 'production' }
+      }
+    });
+    const saved = await service.saveAdminPaymentSettings({
+      providers: current.settings.providers,
+      packages: current.settings.packages
+    });
+    expect(saved.settings.providerSettings.gopay.environment).toBe('production');
+  });
+
+  it('rejects invalid provider modes and URLs', async () => {
+    const service = makeService(new InMemoryRepository());
+    const current = await service.getAdminPaymentSettings();
+    await expect(service.saveAdminPaymentSettings({
+      ...current.settings,
+      providerSettings: {
+        ...current.settings.providerSettings,
+        paypal: { ...current.settings.providerSettings.paypal, environment: 'invalid' }
+      } as never
+    })).rejects.toMatchObject({ status: 400, code: 'invalidInput' });
+    await expect(service.saveAdminPaymentSettings({
+      ...current.settings,
+      providerSettings: {
+        ...current.settings.providerSettings,
+        gopay: { ...current.settings.providerSettings.gopay, notificationUrl: 'not-a-url' }
+      }
+    })).rejects.toMatchObject({ status: 400, code: 'invalidInput' });
+  });
+
+  it('uses the saved environment and URLs when creating a provider payment', async () => {
+    const repository = new InMemoryRepository();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token', expires_in: 300 }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        id: 'live-order',
+        links: [{ rel: 'payer-action', href: 'https://www.paypal.com/checkout' }]
+      }), { status: 201 }));
+    const service = new PaymentService(repository, makeConfig(), { fetch: fetchMock as typeof fetch });
+    const current = await service.getAdminPaymentSettings();
+    await service.saveAdminPaymentSettings({
+      ...current.settings,
+      providerSettings: {
+        ...current.settings.providerSettings,
+        paypal: {
+          ...current.settings.providerSettings.paypal,
+          environment: 'live',
+          returnUrl: 'https://game.example/live-return',
+          cancelUrl: 'https://game.example/live-cancel'
+        }
+      }
+    });
+    await service.createPayment('user-id', { provider: 'paypal', packageId: 'starter' });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api-m.paypal.com/v1/oauth2/token');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api-m.paypal.com/v2/checkout/orders');
+    const body = JSON.parse(String(fetchMock.mock.calls[1][1]?.body)) as {
+      payment_source: { paypal: { experience_context: { return_url: string; cancel_url: string } } };
+    };
+    expect(body.payment_source.paypal.experience_context.return_url).toBe('https://game.example/live-return');
+    expect(body.payment_source.paypal.experience_context.cancel_url).toBe('https://game.example/live-cancel');
   });
 
   it('keeps the original reward for an existing pending payment', async () => {

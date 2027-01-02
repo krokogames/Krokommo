@@ -9,6 +9,7 @@ import {
   type CreatePaymentResponse,
   type PaymentOptions,
   type PaymentProvider,
+  type PaymentProviderSettings,
   type PaymentRecord,
   type PaymentSettings
 } from '@krokommo/shared';
@@ -25,8 +26,105 @@ import {
 } from './providers.js';
 
 type Fetch = typeof fetch;
+type ResolvedPaymentSettings = PaymentSettings & { providerSettings: PaymentProviderSettings };
 
 const maxPaymentReward = 1_000_000;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isPaypalEnvironment(value: unknown): value is 'sandbox' | 'live' {
+  return value === 'sandbox' || value === 'live';
+}
+
+function isGopayEnvironment(value: unknown): value is 'test' | 'production' {
+  return value === 'test' || value === 'production';
+}
+
+function isValidPaymentUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 2048) {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) {
+      return false;
+    }
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function resolveProviderSettings(
+  candidate: unknown,
+  fallback: PaymentProviderSettings,
+  strict: boolean
+): PaymentProviderSettings {
+  if (candidate === undefined) {
+    return fallback;
+  }
+  if (!isRecord(candidate)) {
+    if (strict) {
+      throw new HttpError(400, 'invalidInput');
+    }
+    return fallback;
+  }
+  const paypalCandidate = candidate.paypal;
+  const gopayCandidate = candidate.gopay;
+  if (strict && (
+    (paypalCandidate !== undefined && !isRecord(paypalCandidate)) ||
+    (gopayCandidate !== undefined && !isRecord(gopayCandidate))
+  )) {
+    throw new HttpError(400, 'invalidInput');
+  }
+  const paypal = isRecord(paypalCandidate) ? paypalCandidate : {};
+  const gopay = isRecord(gopayCandidate) ? gopayCandidate : {};
+  const paypalEnvironment = paypal.environment === undefined ? fallback.paypal.environment : paypal.environment;
+  const paypalReturnUrl = paypal.returnUrl === undefined ? fallback.paypal.returnUrl : paypal.returnUrl;
+  const paypalCancelUrl = paypal.cancelUrl === undefined ? fallback.paypal.cancelUrl : paypal.cancelUrl;
+  const gopayEnvironment = gopay.environment === undefined ? fallback.gopay.environment : gopay.environment;
+  const gopayReturnUrl = gopay.returnUrl === undefined ? fallback.gopay.returnUrl : gopay.returnUrl;
+  const gopayNotificationUrl = gopay.notificationUrl === undefined ? fallback.gopay.notificationUrl : gopay.notificationUrl;
+  if (strict && (
+    !isPaypalEnvironment(paypalEnvironment) ||
+    !isValidPaymentUrl(paypalReturnUrl) ||
+    !isValidPaymentUrl(paypalCancelUrl) ||
+    !isGopayEnvironment(gopayEnvironment) ||
+    !isValidPaymentUrl(gopayReturnUrl) ||
+    !isValidPaymentUrl(gopayNotificationUrl)
+  )) {
+    throw new HttpError(400, 'invalidInput');
+  }
+  return {
+    paypal: {
+      environment: isPaypalEnvironment(paypalEnvironment) ? paypalEnvironment : fallback.paypal.environment,
+      returnUrl: isValidPaymentUrl(paypalReturnUrl) ? paypalReturnUrl : fallback.paypal.returnUrl,
+      cancelUrl: isValidPaymentUrl(paypalCancelUrl) ? paypalCancelUrl : fallback.paypal.cancelUrl
+    },
+    gopay: {
+      environment: isGopayEnvironment(gopayEnvironment) ? gopayEnvironment : fallback.gopay.environment,
+      returnUrl: isValidPaymentUrl(gopayReturnUrl) ? gopayReturnUrl : fallback.gopay.returnUrl,
+      notificationUrl: isValidPaymentUrl(gopayNotificationUrl) ? gopayNotificationUrl : fallback.gopay.notificationUrl
+    }
+  };
+}
+
+function providerSettingsFromConfig(config: PaymentsConfig): PaymentProviderSettings {
+  return {
+    paypal: {
+      environment: config.paypal.environment,
+      returnUrl: config.paypal.returnUrl,
+      cancelUrl: config.paypal.cancelUrl
+    },
+    gopay: {
+      environment: config.gopay.environment,
+      returnUrl: config.gopay.returnUrl,
+      notificationUrl: config.gopay.notificationUrl
+    }
+  };
+}
 
 export interface PaymentProviders {
   paypal: PaypalWebhookAdapter;
@@ -40,21 +138,21 @@ export interface PaymentServiceOptions {
 }
 
 export class PaymentService {
-  private readonly providers: PaymentProviders;
+  private providers: PaymentProviders;
   private readonly now: () => Date;
-  private settings: PaymentSettings | null = null;
+  private readonly fetchImpl: Fetch;
+  private readonly providersOverride?: PaymentProviders;
+  private settings: ResolvedPaymentSettings | null = null;
 
   constructor(
     private readonly repository: GameRepository,
     private readonly config: PaymentsConfig,
     options: PaymentServiceOptions = {}
   ) {
-    const fetchImpl = options.fetch ?? fetch;
+    this.fetchImpl = options.fetch ?? fetch;
     this.now = options.now ?? (() => new Date());
-    this.providers = options.providers ?? {
-      paypal: new PaypalProvider(config.paypal, fetchImpl, () => this.now().getTime()),
-      gopay: new GopayProvider(config.gopay, fetchImpl, () => this.now().getTime())
-    };
+    this.providersOverride = options.providers;
+    this.providers = options.providers ?? this.createProviders(config);
   }
 
   async initialize(): Promise<void> {
@@ -87,7 +185,7 @@ export class PaymentService {
   }
 
   async saveAdminPaymentSettings(input: PaymentSettings): Promise<AdminPaymentSettings> {
-    await this.getSettings();
+    const current = await this.getSettings();
     if (!input || !input.providers || !Array.isArray(input.packages)) {
       throw new HttpError(400, 'invalidInput');
     }
@@ -129,10 +227,17 @@ export class PaymentService {
         rubyReward: reward.currency === 'rubies' ? candidateReward : definition.rubyReward
       };
     });
-    const next: PaymentSettings = { providers, packages };
+    const providerSettings = input.providerSettings === undefined
+      ? current.providerSettings
+      : resolveProviderSettings(input.providerSettings, current.providerSettings, true);
+    const next: ResolvedPaymentSettings = { providers, packages, providerSettings };
     await this.repository.savePaymentSettings(next);
     this.settings = next;
-    return this.getAdminPaymentSettings();
+    this.refreshProviders(next);
+    return {
+      settings: this.cloneSettings(next),
+      configuredProviders: this.configuredProviders()
+    };
   }
 
   async listPayments(userId: string): Promise<PaymentRecord[]> {
@@ -194,6 +299,7 @@ export class PaymentService {
   }
 
   async handlePaypalWebhook(rawBody: Buffer, headers: IncomingHttpHeaders): Promise<void> {
+    await this.getSettings();
     const event = await this.providers.paypal.verifyWebhook(rawBody, headers);
     if (!event) {
       throw new HttpError(400, 'invalidWebhook');
@@ -222,6 +328,7 @@ export class PaymentService {
     if (!providerPaymentId) {
       throw new HttpError(400, 'invalidInput');
     }
+    await this.getSettings();
     const payment = await this.repository.findPaymentByProviderPaymentId('gopay', providerPaymentId);
     if (!payment || payment.status !== 'pending') {
       return;
@@ -239,26 +346,31 @@ export class PaymentService {
     }
   }
 
-  private async getSettings(): Promise<PaymentSettings> {
+  private async getSettings(): Promise<ResolvedPaymentSettings> {
     if (this.settings) {
       return this.settings;
     }
-    const defaults = createDefaultPaymentSettings();
-    defaults.providers = {
-      paypal: this.config.paypal.enabled,
-      gopay: this.config.gopay.enabled
+    const defaults: ResolvedPaymentSettings = {
+      ...createDefaultPaymentSettings(),
+      providers: {
+        paypal: this.config.paypal.enabled,
+        gopay: this.config.gopay.enabled
+      },
+      providerSettings: providerSettingsFromConfig(this.config)
     };
     const stored = await this.repository.getPaymentSettings();
     if (!stored) {
       this.settings = defaults;
       await this.repository.savePaymentSettings(defaults);
+      this.refreshProviders(defaults);
       return defaults;
     }
     this.settings = this.normalizeSettings(stored, defaults);
+    this.refreshProviders(this.settings);
     return this.settings;
   }
 
-  private normalizeSettings(stored: PaymentSettings, defaults: PaymentSettings): PaymentSettings {
+  private normalizeSettings(stored: PaymentSettings, defaults: ResolvedPaymentSettings): ResolvedPaymentSettings {
     const packages = defaults.packages.map((definition) => {
       const candidate = Array.isArray(stored.packages)
         ? stored.packages.find((item) => item?.id === definition.id)
@@ -280,8 +392,41 @@ export class PaymentService {
         paypal: typeof stored.providers?.paypal === 'boolean' ? stored.providers.paypal : defaults.providers.paypal,
         gopay: typeof stored.providers?.gopay === 'boolean' ? stored.providers.gopay : defaults.providers.gopay
       },
-      packages
+      packages,
+      providerSettings: resolveProviderSettings(stored.providerSettings, defaults.providerSettings, false)
     };
+  }
+
+  private createProviders(config: PaymentsConfig): PaymentProviders {
+    return {
+      paypal: new PaypalProvider(config.paypal, this.fetchImpl, () => this.now().getTime()),
+      gopay: new GopayProvider(config.gopay, this.fetchImpl, () => this.now().getTime())
+    };
+  }
+
+  private effectiveConfig(settings: ResolvedPaymentSettings): PaymentsConfig {
+    return {
+      paypal: {
+        ...this.config.paypal,
+        enabled: settings.providers.paypal,
+        environment: settings.providerSettings.paypal.environment,
+        returnUrl: settings.providerSettings.paypal.returnUrl,
+        cancelUrl: settings.providerSettings.paypal.cancelUrl
+      },
+      gopay: {
+        ...this.config.gopay,
+        enabled: settings.providers.gopay,
+        environment: settings.providerSettings.gopay.environment,
+        returnUrl: settings.providerSettings.gopay.returnUrl,
+        notificationUrl: settings.providerSettings.gopay.notificationUrl
+      }
+    };
+  }
+
+  private refreshProviders(settings: ResolvedPaymentSettings): void {
+    if (!this.providersOverride) {
+      this.providers = this.createProviders(this.effectiveConfig(settings));
+    }
   }
 
   private availableProviders(settings: PaymentSettings): PaymentProvider[] {
@@ -301,10 +446,14 @@ export class PaymentService {
     return Boolean(this.config.gopay.clientId && this.config.gopay.clientSecret && this.config.gopay.goId);
   }
 
-  private cloneSettings(settings: PaymentSettings): PaymentSettings {
+  private cloneSettings(settings: ResolvedPaymentSettings): ResolvedPaymentSettings {
     return {
       providers: { ...settings.providers },
-      packages: settings.packages.map((item) => ({ ...item }))
+      packages: settings.packages.map((item) => ({ ...item })),
+      providerSettings: {
+        paypal: { ...settings.providerSettings.paypal },
+        gopay: { ...settings.providerSettings.gopay }
+      }
     };
   }
 
