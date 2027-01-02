@@ -143,7 +143,15 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
     client.on(gameEvents.story, refresh);
     client.on(gameEvents.market, refresh);
     client.on(gameEvents.worldEvent, refresh);
+    const handleActionError = ({ error }: { error?: string }) => {
+      if (error === 'rateLimitExceeded' || error === 'invalidInput') {
+        setError(error);
+        setShowError(true);
+      }
+    };
+    client.on('action:error', handleActionError);
     return () => {
+      client.off('action:error', handleActionError);
       client.close();
     };
   }, [onState]);

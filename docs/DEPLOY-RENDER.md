@@ -34,9 +34,9 @@ Pokud chceš nasadit přímo větev PR #1:
 - **Environment Variables:**
   - `NODE_ENV=production`
   - `PORT=3000`
-  - `JWT_SECRET`: vygeneruj dlouhý náhodný řetězec
+  - `JWT_SECRET`: vygeneruj dlouhý náhodný řetězec (alespoň 32 znaků; produkční konfigurace odmítne výchozí nebo slabé hodnoty)
   - `CLIENT_URL=https://krokommo.onrender.com`
-  - `DATABASE_URL`: connection string z vytvořené PostgreSQL databáze
+  - `DATABASE_URL`: connection string z vytvořené PostgreSQL databáze; pro komerční produkci použij trvalé úložiště
 
 ## Admin panel
 
