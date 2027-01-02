@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { isLocale, storyChapters, type CreatePaymentInput, type PaymentSettings, type ApiKeyScope, type CreateApiKeyInput } from '@krokommo/shared';
+import { isLocale, storyChapters, type CreatePaymentInput, type PaymentSettings, type ApiKeyScope, type CreateApiKeyInput, type AdminSecurityOverview } from '@krokommo/shared';
 import type { ApiKeyService } from '../apiKeys.js';
 import type { Config } from '../config.js';
 import { HttpError } from '../errors.js';
@@ -22,6 +22,17 @@ interface RawBodyRequest extends Request {
 
 type AsyncHandler = (req: Request, res: Response) => Promise<unknown>;
 
+const rateLimitWindowMs = 60_000;
+const generalRateLimitMax = 240;
+const authRateLimitMax = 30;
+const apiKeyRateLimitMax = 60;
+const securityHeaders = [
+  ['X-Content-Type-Options', 'nosniff'],
+  ['X-Frame-Options', 'DENY'],
+  ['Referrer-Policy', 'no-referrer'],
+  ['Permissions-Policy', 'camera=(), microphone=(), geolocation=()']
+] as const;
+
 function asyncRoute(handler: AsyncHandler) {
   return (req: Request, res: Response, next: NextFunction) => {
     handler(req, res).catch(next);
@@ -32,10 +43,9 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
   const app = express();
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    for (const [name, value] of securityHeaders) {
+      res.setHeader(name, value);
+    }
     next();
   });
   app.use(cors({ origin: config.clientUrl, credentials: true }));
@@ -47,19 +57,19 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
   }));
 
   app.use('/api', rateLimit({
-    windowMs: 60_000,
-    max: 240,
+    windowMs: rateLimitWindowMs,
+    max: generalRateLimitMax,
     key: (req) => req.ip || req.socket.remoteAddress || 'unknown'
   }));
   app.use('/api/auth', rateLimit({
-    windowMs: 60_000,
-    max: 30,
+    windowMs: rateLimitWindowMs,
+    max: authRateLimitMax,
     key: (req) => req.ip || req.socket.remoteAddress || 'unknown'
   }));
 
   const apiKeyRateLimit = rateLimit({
-    windowMs: 60_000,
-    max: 60,
+    windowMs: rateLimitWindowMs,
+    max: apiKeyRateLimitMax,
     key: (req) => (req as AuthRequest).apiKeyId ?? 'unknown'
   });
 
@@ -130,6 +140,34 @@ export function createApp(service: GameService, config: Config, clientDistPath?:
     }
     return apiKeyService;
   };
+
+  app.get('/api/admin/security', requireAdmin, asyncRoute(async (_req, res) => {
+    const configuredProviders = paymentService?.getConfiguredProviders() ?? [];
+    const overview: AdminSecurityOverview = {
+      jwtAlgorithm: 'HS256',
+      passwordHashAlgorithm: 'scrypt',
+      adminAuthorization: 'database',
+      webSocketAuthentication: 'jwt',
+      apiKeys: {
+        enabled: Boolean(apiKeyService),
+        hashAlgorithm: 'sha256',
+        scopes: ['game:read', 'game:write']
+      },
+      rateLimits: {
+        windowSeconds: rateLimitWindowMs / 1000,
+        general: generalRateLimitMax,
+        auth: authRateLimitMax,
+        apiKey: apiKeyRateLimitMax,
+        storage: 'memory'
+      },
+      securityHeaders: securityHeaders.map(([name, value]) => `${name}: ${value}`),
+      paymentWebhooks: {
+        paypal: configuredProviders.includes('paypal'),
+        gopay: configuredProviders.includes('gopay')
+      }
+    };
+    res.json(overview);
+  }));
 
   app.get('/api/admin/config', requireAdmin, asyncRoute(async (_req, res) => {
     res.json(await service.getAdminConfig());

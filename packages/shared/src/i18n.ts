@@ -359,7 +359,27 @@ const en = {
   revokeApiKey: 'Revoke key',
   apiKeysUnavailable: 'API key management is unavailable.',
   rateLimitExceeded: 'Too many requests. Try again later.',
-  insufficientScope: 'This API key does not have the required permission.'
+  insufficientScope: 'This API key does not have the required permission.',
+  adminSecurity: 'Security overview',
+  adminSecurityDescription: 'Read-only status of authentication, API keys, rate limits and security headers. Secrets and credentials are never shown.',
+  securityJwt: 'JWT',
+  securityPasswordHash: 'Password hashing',
+  securityAdminAuthorization: 'Admin authorization',
+  securityDatabaseAuthorization: 'Database-backed (users.is_admin)',
+  securityWebSocket: 'WebSocket authentication',
+  securityJwtAuthentication: 'JWT',
+  securityApiKeys: 'API keys',
+  securityEnabled: 'Enabled',
+  securityDisabled: 'Disabled',
+  securityApiKeyScopes: 'API key scopes',
+  securityRateLimits: 'Rate limits',
+  securityRateLimitSummary: '{general} general · {auth} auth · {apiKey} API key / min · {window}s window',
+  securityRateLimitStorage: 'Rate-limit storage',
+  securityMemoryRateLimit: 'In-memory per server process',
+  securityHeaders: 'Security headers',
+  securityPaymentWebhooks: 'Payment webhook credentials',
+  securityConfigured: 'Configured',
+  securityNotConfigured: 'Not configured'
 };
 
 export type TranslationKey = keyof typeof en;
@@ -723,7 +743,27 @@ const cs: Record<TranslationKey, string> = {
   revokeApiKey: 'Zrušit klíč',
   apiKeysUnavailable: 'Správa API klíčů není dostupná.',
   rateLimitExceeded: 'Příliš mnoho požadavků. Zkus to později.',
-  insufficientScope: 'Tento API klíč nemá požadované oprávnění.'
+  insufficientScope: 'Tento API klíč nemá požadované oprávnění.',
+  adminSecurity: 'Přehled zabezpečení',
+  adminSecurityDescription: 'Read-only stav autentizace, API klíčů, limitů požadavků a bezpečnostních hlaviček. Secrety a credentials se nezobrazují.',
+  securityJwt: 'JWT',
+  securityPasswordHash: 'Hashování hesel',
+  securityAdminAuthorization: 'Admin autorizace',
+  securityDatabaseAuthorization: 'Databáze (users.is_admin)',
+  securityWebSocket: 'Autentizace WebSocket',
+  securityJwtAuthentication: 'JWT',
+  securityApiKeys: 'API klíče',
+  securityEnabled: 'Zapnuto',
+  securityDisabled: 'Vypnuto',
+  securityApiKeyScopes: 'Oprávnění API klíčů',
+  securityRateLimits: 'Limity požadavků',
+  securityRateLimitSummary: '{general} obecné API · {auth} autentizace · {apiKey} API klíč / min · okno {window} s',
+  securityRateLimitStorage: 'Uložení limitů',
+  securityMemoryRateLimit: 'V paměti na serverový proces',
+  securityHeaders: 'Bezpečnostní hlavičky',
+  securityPaymentWebhooks: 'Credentials platebních webhooků',
+  securityConfigured: 'Nakonfigurováno',
+  securityNotConfigured: 'Nenakonfigurováno'
 };
 
 const dictionaries: Record<Locale, Record<TranslationKey, string>> = { en, cs };
