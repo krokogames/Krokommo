@@ -33,6 +33,7 @@ import { Shop } from './Shop.js';
 import { TrainingTavern } from './TrainingTavern.js';
 import { TournamentPanel } from './TournamentPanel.js';
 import { PaymentPanel } from './PaymentPanel.js';
+import { SecurityPanel } from './SecurityPanel.js';
 
 interface GameScreenProps {
   state: GameState;
@@ -41,7 +42,7 @@ interface GameScreenProps {
 }
 
 type ConnectionState = 'connecting' | 'online' | 'disconnected';
-type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'pvp' | 'bosses' | 'dungeons' | 'guildBosses' | 'worldEvents' | 'seasons' | 'leaderboard' | 'daily' | 'pets' | 'runes' | 'titles' | 'treasury' | 'shop' | 'payments' | 'guild' | 'guildChat' | 'battles' | 'chat';
+type GameSection = 'character' | 'story' | 'training' | 'tournaments' | 'crafting' | 'missions' | 'achievements' | 'market' | 'guildWars' | 'pvp' | 'bosses' | 'dungeons' | 'guildBosses' | 'worldEvents' | 'seasons' | 'leaderboard' | 'daily' | 'pets' | 'runes' | 'titles' | 'treasury' | 'shop' | 'payments' | 'guild' | 'guildChat' | 'battles' | 'chat' | 'security';
 type GameMenuGroup = 'overview' | 'adventure' | 'progress' | 'guild' | 'shop';
 
 interface GameMenuSection {
@@ -64,7 +65,8 @@ const gameMenuGroups: GameMenuGroupDefinition[] = [
       { id: 'story', label: 'story' },
       { id: 'daily', label: 'dailyMissions' },
       { id: 'battles', label: 'recentBattles' },
-      { id: 'chat', label: 'chat' }
+      { id: 'chat', label: 'chat' },
+      { id: 'security', label: 'apiSecurity' }
     ]
   },
   {
@@ -148,7 +150,7 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
 
   const handleError = (cause: unknown) => {
     const code = cause instanceof ApiError ? cause.code : 'errorGeneric';
-    setError(code === 'invalidCredentials' || code === 'usernameTaken' || code === 'invalidInput' || code === 'needGold' || code === 'trainingBlocksActions' || code === 'arenaDisabled' || code === 'tavernDisabled' ? code : 'errorGeneric');
+    setError(code === 'invalidCredentials' || code === 'usernameTaken' || code === 'invalidInput' || code === 'needGold' || code === 'needRubies' || code === 'insufficientScope' || code === 'rateLimitExceeded' || code === 'trainingBlocksActions' || code === 'arenaDisabled' || code === 'tavernDisabled' ? code : 'errorGeneric');
     setShowError(true);
     setNotice(null);
   };
@@ -381,6 +383,8 @@ export function GameScreen({ state, onState, onLogout }: GameScreenProps) {
           <Shop state={state} onState={onState} hidden={activeSection !== 'shop'} />
 
           <PaymentPanel hidden={activeSection !== 'payments'} />
+
+          <SecurityPanel hidden={activeSection !== 'security'} />
 
           <section className="panel" hidden={activeSection !== 'guild'}>
             <h2>{t('guild')}</h2>

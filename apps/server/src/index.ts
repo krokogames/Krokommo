@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { loadConfig } from './config.js';
+import { ApiKeyService } from './apiKeys.js';
 import { createApp } from './http/app.js';
 import { setupWebsocket } from './http/websocket.js';
 import { InMemoryRepository } from './game/memoryRepository.js';
@@ -26,9 +27,10 @@ async function main(): Promise<void> {
     config.payments ?? loadPaymentsConfig({}, config.clientUrl, config.clientUrl)
   );
   await paymentService.initialize();
+  const apiKeyService = new ApiKeyService(repository);
   const currentDir = dirname(fileURLToPath(import.meta.url));
   const clientDistPath = resolve(currentDir, '../../client/dist');
-  const app = createApp(service, config, clientDistPath, paymentService);
+  const app = createApp(service, config, clientDistPath, paymentService, apiKeyService);
   const server = createServer(app);
   const io = new Server(server, {
     cors: { origin: config.clientUrl, credentials: true }

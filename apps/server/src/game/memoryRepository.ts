@@ -19,6 +19,7 @@ import type {
   CreateAccountInput,
   CreateGuildData,
   GameRepository,
+  StoredApiKey,
   StoredUser
 } from './repository.js';
 
@@ -49,6 +50,7 @@ export class InMemoryRepository implements GameRepository {
   private readonly achievementClaims = new Map<string, { playerId: string; achievementId: string; claimedAt: string }>();
   private readonly chatMessages = new Map<string, ChatMessage>();
   private readonly payments = new Map<string, PaymentRecord>();
+  private readonly apiKeys = new Map<string, StoredApiKey>();
   private shopConfig: ShopConfig | null = null;
   private paymentSettings: PaymentSettings | null = null;
 
@@ -351,6 +353,44 @@ export class InMemoryRepository implements GameRepository {
     this.payments.set(paymentId, updatedPayment);
     this.players.set(player.id, updatedPlayer);
     return { payment: clone(updatedPayment), player: clone(updatedPlayer) };
+  }
+
+  async createApiKey(key: StoredApiKey): Promise<void> {
+    this.apiKeys.set(key.id, clone(key));
+  }
+
+  async findApiKeyByHash(keyHash: string): Promise<StoredApiKey | null> {
+    const key = [...this.apiKeys.values()].find((candidate) => candidate.keyHash === keyHash);
+    return key ? clone(key) : null;
+  }
+
+  async findApiKeyById(id: string): Promise<StoredApiKey | null> {
+    const key = this.apiKeys.get(id);
+    return key ? clone(key) : null;
+  }
+
+  async listApiKeysByUserId(userId: string): Promise<StoredApiKey[]> {
+    return [...this.apiKeys.values()]
+      .filter((key) => key.userId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(clone);
+  }
+
+  async revokeApiKey(id: string, userId: string, revokedAt: string): Promise<StoredApiKey | null> {
+    const key = this.apiKeys.get(id);
+    if (!key || key.userId !== userId || key.revokedAt) {
+      return null;
+    }
+    const updated = { ...key, revokedAt };
+    this.apiKeys.set(id, updated);
+    return clone(updated);
+  }
+
+  async touchApiKey(id: string, lastUsedAt: string): Promise<void> {
+    const key = this.apiKeys.get(id);
+    if (key && !key.revokedAt) {
+      this.apiKeys.set(id, { ...key, lastUsedAt });
+    }
   }
 
   async getPaymentSettings(): Promise<PaymentSettings | null> {

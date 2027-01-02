@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool, type PoolClient } from 'pg';
 import { getPaymentReward } from '@krokommo/shared';
 import type {
+  ApiKeyRecord,
   BattleRecord,
   ChatMessage,
   Guild,
@@ -22,6 +23,7 @@ import type {
   CreateAccountInput,
   CreateGuildData,
   GameRepository,
+  StoredApiKey,
   StoredUser
 } from './repository.js';
 
@@ -171,6 +173,30 @@ interface PaymentSettingsRow {
   id: number;
   settings: PaymentSettings;
   updated_at: Date;
+}
+
+interface ApiKeyRow {
+  id: string;
+  user_id: string;
+  name: string;
+  key_hash: string;
+  scopes: ApiKeyRecord['scopes'];
+  created_at: Date;
+  last_used_at: Date | null;
+  revoked_at: Date | null;
+}
+
+function toStoredApiKey(row: ApiKeyRow): StoredApiKey {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    keyHash: row.key_hash,
+    scopes: row.scopes,
+    createdAt: row.created_at.toISOString(),
+    lastUsedAt: row.last_used_at?.toISOString() ?? null,
+    revokedAt: row.revoked_at?.toISOString() ?? null
+  };
 }
 
 function toSafeUser(row: UserRow): User {
@@ -805,6 +831,52 @@ export class PostgresRepository implements GameRepository {
         player: toPlayer(playerRow)
       };
     });
+  }
+
+  async createApiKey(key: StoredApiKey): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO api_keys (id, user_id, name, key_hash, scopes, created_at, last_used_at, revoked_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [key.id, key.userId, key.name, key.keyHash, JSON.stringify(key.scopes), key.createdAt, key.lastUsedAt, key.revokedAt]
+    );
+  }
+
+  async findApiKeyByHash(keyHash: string): Promise<StoredApiKey | null> {
+    const result = await this.pool.query<ApiKeyRow>('SELECT * FROM api_keys WHERE key_hash = $1', [keyHash]);
+    const row = result.rows[0];
+    return row ? toStoredApiKey(row) : null;
+  }
+
+  async findApiKeyById(id: string): Promise<StoredApiKey | null> {
+    const result = await this.pool.query<ApiKeyRow>('SELECT * FROM api_keys WHERE id = $1', [id]);
+    const row = result.rows[0];
+    return row ? toStoredApiKey(row) : null;
+  }
+
+  async listApiKeysByUserId(userId: string): Promise<StoredApiKey[]> {
+    const result = await this.pool.query<ApiKeyRow>(
+      'SELECT * FROM api_keys WHERE user_id = $1 ORDER BY created_at DESC',
+      [userId]
+    );
+    return result.rows.map(toStoredApiKey);
+  }
+
+  async revokeApiKey(id: string, userId: string, revokedAt: string): Promise<StoredApiKey | null> {
+    const result = await this.pool.query<ApiKeyRow>(
+      `UPDATE api_keys SET revoked_at = $3
+       WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+       RETURNING *`,
+      [id, userId, revokedAt]
+    );
+    const row = result.rows[0];
+    return row ? toStoredApiKey(row) : null;
+  }
+
+  async touchApiKey(id: string, lastUsedAt: string): Promise<void> {
+    await this.pool.query(
+      'UPDATE api_keys SET last_used_at = $2 WHERE id = $1 AND revoked_at IS NULL',
+      [id, lastUsedAt]
+    );
   }
 
   async getPaymentSettings(): Promise<PaymentSettings | null> {

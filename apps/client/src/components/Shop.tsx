@@ -57,7 +57,7 @@ export function Shop({ state, onState, hidden = false }: ShopProps) {
           const owned = state.inventory.find((inventoryItem) => inventoryItem.itemId === item.id);
           const rubyPrice = getItemRubyPrice(item);
           return (
-            <article key={item.id} className={`item-card rarity-${item.rarity}`}>
+            <article key={item.id} className={`item-card rarity-${item.rarity}`} title={item.description[locale]}>
               <div className="item-icon" aria-hidden="true">{item.icon}</div>
               <div className="item-info">
                 <div className="item-heading">

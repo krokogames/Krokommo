@@ -1,13 +1,37 @@
-import { useState, type DragEvent } from 'react';
-import type { GameState, InventoryItem, ItemSlot, TranslationKey } from '@krokommo/shared';
+import { useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  getRuneDefinition,
+  type GameState,
+  type InventoryItem,
+  type ItemSlot,
+  type TranslationKey
+} from '@krokommo/shared';
 import { api, ApiError } from '../api.js';
 import { useI18n } from '../i18n.js';
 
 const equipmentSlots: ItemSlot[] = ['weapon', 'armor', 'helmet', 'gloves', 'belt', 'boots', 'trinket'];
 
+interface ItemBonuses {
+  attack: number;
+  defense: number;
+  maxHealth: number;
+}
+
 interface InventoryManagerProps {
   state: GameState;
   onState: (state: GameState) => void;
+}
+
+function formatBonuses(bonuses: ItemBonuses): string {
+  return [
+    bonuses.attack ? `+${bonuses.attack} ATK` : '',
+    bonuses.defense ? `+${bonuses.defense} DEF` : '',
+    bonuses.maxHealth ? `+${bonuses.maxHealth} HP` : ''
+  ].filter(Boolean).join(' · ') || '—';
+}
+
+function formatDelta(value: number, label: string): string {
+  return `${value > 0 ? '+' : ''}${value} ${label}`;
 }
 
 export function InventoryManager({ state, onState }: InventoryManagerProps) {
@@ -18,8 +42,48 @@ export function InventoryManager({ state, onState }: InventoryManagerProps) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropSlot, setDropSlot] = useState<ItemSlot | null>(null);
   const [inventoryDragOver, setInventoryDragOver] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const getDefinition = (inventoryItem: InventoryItem) => state.items.find((item) => item.id === inventoryItem.itemId);
+  const selectedItem = state.inventory.find((item) => item.id === selectedId) ?? null;
+
+  const getBonuses = (inventoryItem: InventoryItem): ItemBonuses | null => {
+    const definition = getDefinition(inventoryItem);
+    if (!definition) {
+      return null;
+    }
+    const rune = inventoryItem.runeId ? getRuneDefinition(inventoryItem.runeId) : undefined;
+    return {
+      attack: definition.attackBonus + (rune?.stat === 'attack' ? rune.bonus : 0),
+      defense: definition.defenseBonus + (rune?.stat === 'defense' ? rune.bonus : 0),
+      maxHealth: definition.maxHealthBonus + (rune?.stat === 'maxHealth' ? rune.bonus : 0)
+    };
+  };
+
+  const getEquippedInSlot = (slot: ItemSlot, excludeId?: string) => state.inventory.find((inventoryItem) =>
+    inventoryItem.equipped && inventoryItem.id !== excludeId && getDefinition(inventoryItem)?.slot === slot
+  );
+
+  const getComparison = (inventoryItem: InventoryItem): ItemBonuses | null => {
+    const definition = getDefinition(inventoryItem);
+    const bonuses = getBonuses(inventoryItem);
+    if (!definition || !bonuses || inventoryItem.equipped) {
+      return null;
+    }
+    const equipped = getEquippedInSlot(definition.slot, inventoryItem.id);
+    if (!equipped) {
+      return null;
+    }
+    const equippedBonuses = getBonuses(equipped);
+    if (!equippedBonuses) {
+      return null;
+    }
+    return {
+      attack: bonuses.attack - equippedBonuses.attack,
+      defense: bonuses.defense - equippedBonuses.defense,
+      maxHealth: bonuses.maxHealth - equippedBonuses.maxHealth
+    };
+  };
 
   const clearDrag = () => {
     setDraggedId(null);
@@ -39,6 +103,7 @@ export function InventoryManager({ state, onState }: InventoryManagerProps) {
       return;
     }
     clearDrag();
+    setSelectedId(null);
     setError(null);
     setNotice(null);
     const definition = getDefinition(inventoryItem);
@@ -64,6 +129,42 @@ export function InventoryManager({ state, onState }: InventoryManagerProps) {
       handleError(cause);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const selectItem = (inventoryItem: InventoryItem) => {
+    if (busy || inventoryItem.marketListed) {
+      return;
+    }
+    setSelectedId((current) => current === inventoryItem.id ? null : inventoryItem.id);
+    setError(null);
+    setNotice(null);
+  };
+
+  const handleItemClick = (event: MouseEvent<HTMLLIElement>, inventoryItem: InventoryItem) => {
+    if ((event.target as HTMLElement).closest('button')) {
+      return;
+    }
+    selectItem(inventoryItem);
+  };
+
+  const handleItemKeyDown = (event: KeyboardEvent<HTMLLIElement>, inventoryItem: InventoryItem) => {
+    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      selectItem(inventoryItem);
+    }
+  };
+
+  const handleSlotClick = (slot: ItemSlot) => {
+    if (selectedItem && !busy) {
+      void updateEquipment(selectedItem, slot);
+    }
+  };
+
+  const handleSlotKeyDown = (event: KeyboardEvent<HTMLDivElement>, slot: ItemSlot) => {
+    if (selectedItem && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      handleSlotClick(slot);
     }
   };
 
@@ -121,19 +222,27 @@ export function InventoryManager({ state, onState }: InventoryManagerProps) {
       <div className="inventory-manager-heading">
         <h3>{t('inventory')}</h3>
         <p className="muted">{t('dragInventoryHint')}</p>
+        <p className="muted">{t('tapInventoryHint')}</p>
       </div>
+      {selectedItem && (
+        <p className="selection-hint">
+          {t('selectedItem', { item: getDefinition(selectedItem)?.name[locale] ?? selectedItem.id })}
+        </p>
+      )}
       {notice && <div className="notice">{t(notice)}</div>}
       {error && <div className="error-banner">{t(error)}</div>}
       <div className="equipment-slots" aria-label={t('equipmentSlots')}>
         {equipmentSlots.map((slot) => {
-          const equippedInventory = state.inventory.find((inventoryItem) =>
-            inventoryItem.equipped && getDefinition(inventoryItem)?.slot === slot
-          );
+          const equippedInventory = getEquippedInSlot(slot);
           const definition = equippedInventory ? getDefinition(equippedInventory) : undefined;
           return (
             <div
               key={slot}
-              className={`equipment-slot${dropSlot === slot ? ' drag-over' : ''}`}
+              className={`equipment-slot${dropSlot === slot ? ' drag-over' : ''}${selectedItem ? ' selectable' : ''}`}
+              role={selectedItem ? 'button' : undefined}
+              tabIndex={selectedItem ? 0 : undefined}
+              onClick={() => handleSlotClick(slot)}
+              onKeyDown={(event) => handleSlotKeyDown(event, slot)}
               onDragOver={(event) => handleSlotDragOver(event, slot)}
               onDragLeave={() => setDropSlot((current) => current === slot ? null : current)}
               onDrop={(event) => handleSlotDrop(event, slot)}
@@ -167,20 +276,39 @@ export function InventoryManager({ state, onState }: InventoryManagerProps) {
               if (!item) {
                 return null;
               }
+              const bonuses = getBonuses(inventoryItem);
+              const comparison = getComparison(inventoryItem);
+              const tooltip = `${item.name[locale]}\n${item.description[locale]}\n${bonuses ? formatBonuses(bonuses) : ''}`;
               return (
                 <li
                   key={inventoryItem.id}
-                  className={`inventory-item${inventoryItem.equipped ? ' equipped' : ''}${draggedId === inventoryItem.id ? ' dragging' : ''}`}
+                  className={`inventory-item${inventoryItem.equipped ? ' equipped' : ''}${draggedId === inventoryItem.id ? ' dragging' : ''}${selectedId === inventoryItem.id ? ' selected' : ''}`}
                   draggable={!busy && !inventoryItem.marketListed}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selectedId === inventoryItem.id}
+                  onClick={(event) => handleItemClick(event, inventoryItem)}
+                  onKeyDown={(event) => handleItemKeyDown(event, inventoryItem)}
                   onDragStart={(event) => handleDragStart(event, inventoryItem)}
                   onDragEnd={clearDrag}
                 >
                   <span className="item-icon small" aria-hidden="true">{item.icon}</span>
-                  <div>
+                  <div className="inventory-item-info" title={tooltip}>
                     <strong>{item.name[locale]}</strong>
                     <small>
                       {t(item.slot)} · {inventoryItem.marketListed ? t('itemListed') : inventoryItem.equipped ? t('equipped') : t('owned')}
                     </small>
+                    {bonuses && <span className="item-bonuses">{formatBonuses(bonuses)}</span>}
+                    {comparison && (
+                      <span className="item-comparison">
+                        {t('comparison')}:{' '}
+                        <span className={comparison.attack >= 0 ? 'victory' : 'defeat'}>{formatDelta(comparison.attack, 'ATK')}</span>
+                        {' · '}
+                        <span className={comparison.defense >= 0 ? 'victory' : 'defeat'}>{formatDelta(comparison.defense, 'DEF')}</span>
+                        {' · '}
+                        <span className={comparison.maxHealth >= 0 ? 'victory' : 'defeat'}>{formatDelta(comparison.maxHealth, 'HP')}</span>
+                      </span>
+                    )}
                   </div>
                   <button
                     type="button"
