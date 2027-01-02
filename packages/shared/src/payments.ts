@@ -54,13 +54,31 @@ export interface PaymentOptions {
   payments: PaymentRecord[];
 }
 
+export interface PaypalPaymentSettings {
+  environment: 'sandbox' | 'live';
+  returnUrl: string;
+  cancelUrl: string;
+}
+
+export interface GopayPaymentSettings {
+  environment: 'test' | 'production';
+  returnUrl: string;
+  notificationUrl: string;
+}
+
+export interface PaymentProviderSettings {
+  paypal: PaypalPaymentSettings;
+  gopay: GopayPaymentSettings;
+}
+
 export interface PaymentSettings {
   providers: Record<PaymentProvider, boolean>;
   packages: PaymentPackage[];
+  providerSettings?: PaymentProviderSettings;
 }
 
 export interface AdminPaymentSettings {
-  settings: PaymentSettings;
+  settings: PaymentSettings & { providerSettings: PaymentProviderSettings };
   configuredProviders: PaymentProvider[];
 }
 

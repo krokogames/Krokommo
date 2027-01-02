@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { getPaymentReward, type AdminPaymentSettings, type AdminSecurityOverview, type PaymentRecord, type PaymentStatus, type ShopConfig, type TranslationKey } from '@krokommo/shared';
+import { getPaymentReward, type AdminPaymentSettings, type AdminSecurityOverview, type GopayPaymentSettings, type PaypalPaymentSettings, type PaymentRecord, type PaymentStatus, type ShopConfig, type TranslationKey } from '@krokommo/shared';
 import { adminApi, api, ApiError, clearToken, getToken, saveToken } from '../api.js';
 import { useI18n } from '../i18n.js';
 
@@ -148,6 +148,32 @@ export function AdminPanel() {
       settings: {
         ...current.settings,
         providers: { ...current.settings.providers, [provider]: enabled }
+      }
+    } : current);
+  };
+
+  const updatePaypalSettings = (update: Partial<PaypalPaymentSettings>) => {
+    setPaymentSettings((current) => current ? {
+      ...current,
+      settings: {
+        ...current.settings,
+        providerSettings: {
+          ...current.settings.providerSettings,
+          paypal: { ...current.settings.providerSettings.paypal, ...update }
+        }
+      }
+    } : current);
+  };
+
+  const updateGopaySettings = (update: Partial<GopayPaymentSettings>) => {
+    setPaymentSettings((current) => current ? {
+      ...current,
+      settings: {
+        ...current.settings,
+        providerSettings: {
+          ...current.settings.providerSettings,
+          gopay: { ...current.settings.providerSettings.gopay, ...update }
+        }
       }
     } : current);
   };
@@ -316,6 +342,69 @@ export function AdminPanel() {
                       </label>
                     );
                   })}
+                  <section className="admin-payment-provider" aria-labelledby="paypal-settings-title">
+                    <h3 id="paypal-settings-title">{t('paypal')}</h3>
+                    <div className="admin-settings">
+                      <label>{t('paymentEnvironment')}
+                        <select
+                          value={paymentSettings.settings.providerSettings.paypal.environment}
+                          disabled={busy}
+                          onChange={(event) => updatePaypalSettings({ environment: event.target.value as PaypalPaymentSettings['environment'] })}
+                        >
+                          <option value="sandbox">{t('paymentSandbox')}</option>
+                          <option value="live">{t('paymentLive')}</option>
+                        </select>
+                      </label>
+                      <label>{t('paymentReturnUrl')}
+                        <input
+                          type="url"
+                          value={paymentSettings.settings.providerSettings.paypal.returnUrl}
+                          disabled={busy}
+                          onChange={(event) => updatePaypalSettings({ returnUrl: event.target.value })}
+                        />
+                      </label>
+                      <label>{t('paymentCancelUrl')}
+                        <input
+                          type="url"
+                          value={paymentSettings.settings.providerSettings.paypal.cancelUrl}
+                          disabled={busy}
+                          onChange={(event) => updatePaypalSettings({ cancelUrl: event.target.value })}
+                        />
+                      </label>
+                    </div>
+                  </section>
+                  <section className="admin-payment-provider" aria-labelledby="gopay-settings-title">
+                    <h3 id="gopay-settings-title">{t('gopay')}</h3>
+                    <div className="admin-settings">
+                      <label>{t('paymentEnvironment')}
+                        <select
+                          value={paymentSettings.settings.providerSettings.gopay.environment}
+                          disabled={busy}
+                          onChange={(event) => updateGopaySettings({ environment: event.target.value as GopayPaymentSettings['environment'] })}
+                        >
+                          <option value="test">{t('paymentTest')}</option>
+                          <option value="production">{t('paymentProduction')}</option>
+                        </select>
+                      </label>
+                      <label>{t('paymentReturnUrl')}
+                        <input
+                          type="url"
+                          value={paymentSettings.settings.providerSettings.gopay.returnUrl}
+                          disabled={busy}
+                          onChange={(event) => updateGopaySettings({ returnUrl: event.target.value })}
+                        />
+                      </label>
+                      <label>{t('paymentNotificationUrl')}
+                        <input
+                          type="url"
+                          value={paymentSettings.settings.providerSettings.gopay.notificationUrl}
+                          disabled={busy}
+                          onChange={(event) => updateGopaySettings({ notificationUrl: event.target.value })}
+                        />
+                      </label>
+                    </div>
+                  </section>
+                  <p className="muted admin-payment-credentials-hint">{t('paymentProviderSettingsHint')}</p>
                   {paymentSettings.settings.packages.map((paymentPackage) => {
                     const reward = getPaymentReward(paymentPackage);
                     return (

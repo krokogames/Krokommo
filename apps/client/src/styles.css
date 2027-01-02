@@ -34,6 +34,7 @@ body {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -65,6 +66,7 @@ button.primary {
 }
 
 input,
+select,
 textarea {
   width: 100%;
   margin-top: 0.35rem;
@@ -736,6 +738,24 @@ label {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 0.75rem;
+}
+
+.admin-payment-provider {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  background: rgba(23, 18, 15, 0.65);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.admin-payment-provider h3,
+.admin-payment-credentials-hint {
+  margin-bottom: 0;
+}
+
+.admin-payment-credentials-hint {
+  grid-column: 1 / -1;
 }
 
 .admin-security {
