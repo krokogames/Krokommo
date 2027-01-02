@@ -738,6 +738,49 @@ label {
   gap: 0.75rem;
 }
 
+.admin-security {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: rgba(11, 16, 32, 0.48);
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+}
+
+.admin-security h2,
+.admin-security p {
+  margin-bottom: 0;
+}
+
+.security-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.security-overview-grid > div {
+  min-width: 0;
+  padding: 0.65rem;
+  background: rgba(23, 18, 15, 0.65);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.security-overview-grid dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.security-overview-grid dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.security-overview-wide {
+  grid-column: 1 / -1;
+}
+
 .checkbox-label {
   display: flex;
   gap: 0.5rem;

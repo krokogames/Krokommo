@@ -1,5 +1,6 @@
 import type {
   AdminPaymentSettings,
+  AdminSecurityOverview,
   ApiKeyRecord,
   CreatedApiKey,
   CreateApiKeyInput,
@@ -126,5 +127,6 @@ export const adminApi = {
   saveConfig: (config: ShopConfig) => request<ShopConfig>('/admin/config', { method: 'PUT', body: config }),
   getPayments: () => request<{ payments: PaymentRecord[] }>('/admin/payments'),
   getPaymentSettings: () => request<AdminPaymentSettings>('/admin/payment-settings'),
+  getSecurityOverview: () => request<AdminSecurityOverview>('/admin/security'),
   savePaymentSettings: (settings: PaymentSettings) => request<AdminPaymentSettings>('/admin/payment-settings', { method: 'PUT', body: settings })
 };

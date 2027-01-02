@@ -46,7 +46,7 @@ Po nasazení otevři `/admin` a přihlas se běžným uživatelským účtem. Ad
 UPDATE users SET is_admin = TRUE WHERE username = 'tvoje_prihlasovaci_jmeno';
 ```
 
-Admin panel umožňuje měnit hodiny rotace obchodu, herní nastavení a editovat JSON katalogu předmětů.
+Admin panel umožňuje měnit hodiny rotace obchodu, herní nastavení a editovat JSON katalogu předmětů. Sekce **Přehled zabezpečení** zobrazuje read-only stav JWT, hashování hesel, admin autorizace, API klíčů, rate limitů, bezpečnostních hlaviček a nakonfigurovaných platebních webhooků. Secrety, hashe hesel, API secrety a platební credentials se v tomto admin přehledu nezobrazují. Platební credentials a serverová tajemství se konfigurují pouze v environment proměnných; vlastní API klíče si hráč spravuje v menu **API a zabezpečení**.
 
 ## PayPal a GoPay platby
 

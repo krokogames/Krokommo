@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { getPaymentReward, type AdminPaymentSettings, type PaymentRecord, type PaymentStatus, type ShopConfig, type TranslationKey } from '@krokommo/shared';
+import { getPaymentReward, type AdminPaymentSettings, type AdminSecurityOverview, type PaymentRecord, type PaymentStatus, type ShopConfig, type TranslationKey } from '@krokommo/shared';
 import { adminApi, api, ApiError, clearToken, getToken, saveToken } from '../api.js';
 import { useI18n } from '../i18n.js';
 
@@ -55,20 +55,23 @@ export function AdminPanel() {
   const [config, setConfig] = useState<ShopConfig | null>(null);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [paymentSettings, setPaymentSettings] = useState<AdminPaymentSettings | null>(null);
+  const [securityOverview, setSecurityOverview] = useState<AdminSecurityOverview | null>(null);
   const [itemsText, setItemsText] = useState('');
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const loadConfig = async () => {
-    const [result, paymentResult, paymentSettingsResult] = await Promise.all([
+    const [result, paymentResult, paymentSettingsResult, securityResult] = await Promise.all([
       adminApi.getConfig(),
       adminApi.getPayments(),
-      adminApi.getPaymentSettings()
+      adminApi.getPaymentSettings(),
+      adminApi.getSecurityOverview()
     ]);
     setConfig(result);
     setPayments(paymentResult.payments);
     setPaymentSettings(paymentSettingsResult);
+    setSecurityOverview(securityResult);
     setItemsText(JSON.stringify(result.items, null, 2));
   };
 
@@ -211,6 +214,7 @@ export function AdminPanel() {
     setConfig(null);
     setPayments([]);
     setPaymentSettings(null);
+    setSecurityOverview(null);
   };
 
   return (
@@ -231,6 +235,55 @@ export function AdminPanel() {
               <button type="button" onClick={addItem}>{t('addItem')}</button>
               <button type="button" onClick={logout}>{t('logout')}</button>
             </div>
+            {securityOverview && (
+              <section className="admin-security" aria-labelledby="admin-security-title">
+                <h2 id="admin-security-title">{t('adminSecurity')}</h2>
+                <p className="muted">{t('adminSecurityDescription')}</p>
+                <dl className="security-overview-grid">
+                  <div><dt>{t('securityJwt')}</dt><dd>{securityOverview.jwtAlgorithm}</dd></div>
+                  <div><dt>{t('securityPasswordHash')}</dt><dd>{securityOverview.passwordHashAlgorithm}</dd></div>
+                  <div><dt>{t('securityAdminAuthorization')}</dt><dd>{t('securityDatabaseAuthorization')}</dd></div>
+                  <div><dt>{t('securityWebSocket')}</dt><dd>{t('securityJwtAuthentication')}</dd></div>
+                  <div>
+                    <dt>{t('securityApiKeys')}</dt>
+                    <dd>
+                      {securityOverview.apiKeys.enabled ? t('securityEnabled') : t('securityDisabled')}
+                      {' · '}{securityOverview.apiKeys.hashAlgorithm}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t('securityApiKeyScopes')}</dt>
+                    <dd>{securityOverview.apiKeys.scopes.map((scope) => t(scope)).join(' · ')}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('securityRateLimits')}</dt>
+                    <dd>{t('securityRateLimitSummary', {
+                      general: securityOverview.rateLimits.general,
+                      auth: securityOverview.rateLimits.auth,
+                      apiKey: securityOverview.rateLimits.apiKey,
+                      window: securityOverview.rateLimits.windowSeconds
+                    })}</dd>
+                  </div>
+                  <div><dt>{t('securityRateLimitStorage')}</dt><dd>{t('securityMemoryRateLimit')}</dd></div>
+                  <div className="security-overview-wide">
+                    <dt>{t('securityHeaders')}</dt>
+                    <dd>{securityOverview.securityHeaders.join(' · ')}</dd>
+                  </div>
+                  <div className="security-overview-wide">
+                    <dt>{t('securityPaymentWebhooks')}</dt>
+                    <dd>
+                      {t('paypal')}: {securityOverview.paymentWebhooks.paypal ? t('securityConfigured') : t('securityNotConfigured')}
+                      {' · '}{t('gopay')}: {securityOverview.paymentWebhooks.gopay ? t('securityConfigured') : t('securityNotConfigured')}
+                    </dd>
+                  </div>
+                </dl>
+                <p>
+                  <a href="https://github.com/krokogames/Krokommo/blob/main/docs/API.md" target="_blank" rel="noreferrer">
+                    {t('apiDocumentation')}
+                  </a>
+                </p>
+              </section>
+            )}
             <div className="admin-settings">
               <label>{t('shopRotationHours')}<input type="number" min={1} max={168} value={config?.rotationHours ?? 5} onChange={(event) => updateConfig('rotationHours', Number(event.target.value))} /></label>
               <label>{t('trainingDurationMinutes')}<input type="number" min={1} value={config?.trainingDurationMinutes ?? 60} onChange={(event) => updateConfig('trainingDurationMinutes', Number(event.target.value))} /></label>

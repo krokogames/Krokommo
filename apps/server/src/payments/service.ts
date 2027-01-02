@@ -82,6 +82,10 @@ export class PaymentService {
     };
   }
 
+  getConfiguredProviders(): PaymentProvider[] {
+    return this.configuredProviders();
+  }
+
   async saveAdminPaymentSettings(input: PaymentSettings): Promise<AdminPaymentSettings> {
     await this.getSettings();
     if (!input || !input.providers || !Array.isArray(input.packages)) {

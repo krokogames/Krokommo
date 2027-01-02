@@ -66,6 +66,12 @@ Vytvoření klíče:
 
 Odpověď obsahuje bezpečný záznam klíče a jednorázový `secret`. Secret si ihned bezpečně ulož; po opuštění obrazovky už ho server nezobrazí.
 
+## Admin bezpečnostní přehled
+
+`GET /api/admin/security` vyžaduje admin JWT a vrací pouze read-only technický přehled zabezpečení: algoritmus JWT, hashování hesel, databázovou admin autorizaci, JWT pro WebSocket, dostupnost API klíčů, scopes, rate limity, bezpečnostní hlavičky a stav nakonfigurovaných platebních webhooků.
+
+Odpověď neobsahuje JWT secret, hash hesel, API secrety ani jejich hash, platební credentials, webhook IDs nebo URL. Správa vlastních API klíčů zůstává v hráčském SecurityPanelu; admin přehled nic nemění ani neruší.
+
 ## Rate limiting
 
 | Skupina | Limit |
@@ -160,6 +166,7 @@ Všechny níže uvedené routy vyžadují JWT nebo platný API klíč se odpoví
 | `PUT` | `/api/admin/config` | Admin JWT |
 | `GET` | `/api/admin/payments` | Admin JWT |
 | `GET`, `PUT` | `/api/admin/payment-settings` | Admin JWT |
+| `GET` | `/api/admin/security` | Admin JWT, read-only bezpečnostní přehled |
 
 ## Příklady volání
 
